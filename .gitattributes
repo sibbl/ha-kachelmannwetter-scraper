@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+# Preserve original DWD downloads, including the CSV's encoding and line endings.
+tests/fixtures/*.csv -text
+*.kmz binary
+*.png binary

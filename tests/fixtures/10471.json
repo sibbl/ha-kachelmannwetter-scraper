@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "location": "10471",
+  "timezone": "Europe/Berlin",
+  "valid_at": "2026-12-31T16:00:00+00:00",
+  "kind": "model",
+  "current": {
+    "temperature": 6.5,
+    "dew_point": 2.8,
+    "pressure_msl": 997.1,
+    "wind_speed": 3.6,
+    "wind_direction": 234.0,
+    "precipitation_1h": 0.1,
+    "wmo_code": 61.0,
+    "condition": "rainy"
+  },
+  "run": "2026-12-31T09:00:00+00:00",
+  "station_time": "2026-12-31T15:00:00+00:00",
+  "station": {
+    "station_temperature": 8.2,
+    "station_precipitation_1h": 0.0,
+    "station_humidity": 66.0
+  },
+  "hourly": [
+    {
+      "time": "2026-12-31T17:00:00+00:00",
+      "temperature": 5.8,
+      "precipitation": 0.0,
+      "precip_probability": 40.0,
+      "condition": "rainy"
+    },
+    {
+      "time": "2026-12-31T18:00:00+00:00",
+      "temperature": 5.3,
+      "precipitation": 0.0,
+      "precip_probability": 16.0,
+      "condition": "cloudy"
+    },
+    {
+      "time": "2026-12-31T19:00:00+00:00",
+      "temperature": 5.1,
+      "precipitation": 0.0,
+      "precip_probability": 4.0,
+      "condition": "partlycloudy"
+    }
+  ]
+}

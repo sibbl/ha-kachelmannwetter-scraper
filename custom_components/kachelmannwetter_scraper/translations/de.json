@@ -1,0 +1,604 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Datenquelle wählen",
+        "description": "Unabhängiges Projekt ohne Zugriff auf Kachelmannwetter. Wähle eine lokale JSON-Datei oder DWD Open Data. Nutzung auf eigene Verantwortung. Wetterdaten können fehlen oder falsch sein. Verlasse dich bei Gefahr auf amtliche Warnungen.",
+        "data": {
+          "source": "Quelle"
+        }
+      },
+      "location": {
+        "title": "Standort einrichten",
+        "description": "Lege eine aktuelle JSON-Datei unter `{directory}` ab. Verwende nur Daten, die du nutzen darfst. Wähle den Dateinamen ohne `.json`. Für diesen Standort gibt es keine Wetterabrufe über das Internet.",
+        "data": {
+          "location": "Dateikennung",
+          "name": "Anzeigename",
+          "interval": "Abrufintervall in Minuten",
+          "groups": "Sensorgruppen"
+        }
+      },
+      "station": {
+        "title": "DWD-Station auswählen",
+        "description": "Die Vorauswahl beruht auf deinem HA-Standort und erfolgt lokal. Bei Abrufen sieht der DWD die gewählte Stationskennung und die öffentliche IP-Adresse. Die Wetterkarte zeigt Modellwerte. Für separate Messwerte aktiviere die Stationsmessungen. Das ergänzt einen zweiten DWD-Abruf je Zyklus.",
+        "data": {
+          "location": "Wetterstation",
+          "name": "Name des Standorts",
+          "interval": "Intervall in Minuten",
+          "groups": "Anzuzeigende Sensorgruppen"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Wähle 60 bis 1440 ganze Minuten und höchstens 80 Zeichen für den Namen.",
+      "invalid_location": "Ortskennung oder lokale Datei nicht gefunden.",
+      "invalid_data": "Die Daten sind unvollständig, ungültig oder gehören zu einem anderen Ort.",
+      "cannot_connect": "Die Quelle konnte nicht gelesen werden.",
+      "expired": "Die Daten sind zu alt. Aktualisiere die Quelle.",
+      "forbidden": "Der Anbieter verweigert den Zugriff.",
+      "rate_limited": "Der Anbieter verlangt eine Pause. Versuche es später erneut.",
+      "http_error": "Der Wetterdienst hat einen HTTP-Fehler gemeldet."
+    },
+    "abort": {
+      "already_configured": "Dieser Standort ist für diese Quelle bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Aktualisierung und Sensoren",
+        "data": {
+          "name": "Gerätename",
+          "interval": "Minuten zwischen Aktualisierungen",
+          "groups": "Aktive Sensorgruppen"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Der Gerätename darf höchstens 80 Zeichen lang sein. Gib 60 bis 1440 ganze Minuten ein."
+    }
+  },
+  "selector": {
+    "source": {
+      "options": {
+        "local": "Lokale JSON-Datei ohne Netzwerkzugriff",
+        "dwd": "DWD Open Data über das Internet"
+      }
+    },
+    "groups": {
+      "options": {
+        "current": "Aktuelles Wetter",
+        "extended": "Weitere Wetterwerte",
+        "forecast": "Vorhersage und Summen",
+        "station": "Stationsmessungen",
+        "astronomy": "Sonne und Mond"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Temperatur"
+      },
+      "dew_point": {
+        "name": "Taupunkt"
+      },
+      "humidity": {
+        "name": "Relative Luftfeuchtigkeit"
+      },
+      "pressure_msl": {
+        "name": "Luftdruck auf Meereshöhe"
+      },
+      "wind_speed": {
+        "name": "Windgeschwindigkeit"
+      },
+      "wind_gust": {
+        "name": "Windböe"
+      },
+      "wind_direction": {
+        "name": "Windrichtung"
+      },
+      "cloud_coverage": {
+        "name": "Bewölkung"
+      },
+      "precipitation_1h": {
+        "name": "Niederschlag letzte Stunde"
+      },
+      "sun_hours_1h": {
+        "name": "Sonnenscheindauer letzte Stunde"
+      },
+      "snow_amount": {
+        "name": "Neuschnee als Wasseräquivalent"
+      },
+      "snow_height": {
+        "name": "Schneehöhe"
+      },
+      "wmo_code": {
+        "name": "WMO-Wettercode"
+      },
+      "weather_symbol": {
+        "name": "Wettersymbol der Quelle"
+      },
+      "precipitation_current": {
+        "name": "Aktuelle Niederschlagsmenge"
+      },
+      "precipitation_6h": {
+        "name": "Niederschlag letzte 6 Stunden"
+      },
+      "precipitation_24h": {
+        "name": "Niederschlag letzte 24 Stunden"
+      },
+      "wind_gust_3h": {
+        "name": "Stärkste Böe letzte 3 Stunden"
+      },
+      "condition": {
+        "name": "Wetterzustand",
+        "state": {
+          "clear-night": "Klare Nacht",
+          "cloudy": "Bewölkt",
+          "exceptional": "Außergewöhnliches Wetter",
+          "fog": "Nebel",
+          "hail": "Hagel",
+          "lightning": "Gewitter",
+          "lightning-rainy": "Gewitter mit Regen",
+          "partlycloudy": "Teilweise bewölkt",
+          "pouring": "Starkregen",
+          "rainy": "Regen",
+          "snowy": "Schneefall",
+          "snowy-rainy": "Schneeregen",
+          "sunny": "Sonnig",
+          "windy": "Windig",
+          "windy-variant": "Windig und bewölkt"
+        }
+      },
+      "wind_cardinal": {
+        "name": "Windrichtung als Himmelsrichtung",
+        "state": {
+          "n": "N",
+          "nne": "NNO",
+          "ne": "NO",
+          "ene": "ONO",
+          "e": "O",
+          "ese": "OSO",
+          "se": "SO",
+          "sse": "SSO",
+          "s": "S",
+          "ssw": "SSW",
+          "sw": "SW",
+          "wsw": "WSW",
+          "w": "W",
+          "wnw": "WNW",
+          "nw": "NW",
+          "nnw": "NNW"
+        }
+      },
+      "apparent_temperature": {
+        "name": "Gefühlte Temperatur"
+      },
+      "air_temperature_5cm": {
+        "name": "Lufttemperatur 5 cm über Grund"
+      },
+      "soil_temperature": {
+        "name": "Bodentemperatur"
+      },
+      "temperature_uncertainty": {
+        "name": "Temperaturunsicherheit"
+      },
+      "air_mass_temperature": {
+        "name": "Luftmassentemperatur"
+      },
+      "precip_probability": {
+        "name": "Niederschlagswahrscheinlichkeit"
+      },
+      "rain_probability": {
+        "name": "Regenwahrscheinlichkeit"
+      },
+      "snow_line": {
+        "name": "Schneefallgrenze"
+      },
+      "thunderstorm_probability": {
+        "name": "Gewitterwahrscheinlichkeit"
+      },
+      "sun_probability": {
+        "name": "Sonnenwahrscheinlichkeit"
+      },
+      "cloud_coverage_low": {
+        "name": "Tiefe Bewölkung"
+      },
+      "cloud_coverage_medium": {
+        "name": "Mittelhohe Bewölkung"
+      },
+      "cloud_coverage_high": {
+        "name": "Hohe Bewölkung"
+      },
+      "uv_index": {
+        "name": "UV-Index"
+      },
+      "global_radiation": {
+        "name": "Globalstrahlung"
+      },
+      "visibility": {
+        "name": "Sichtweite"
+      },
+      "frost_probability": {
+        "name": "Frostwahrscheinlichkeit"
+      },
+      "station_temperature": {
+        "name": "Station Temperatur"
+      },
+      "station_dew_point": {
+        "name": "Station Taupunkt"
+      },
+      "station_wet_bulb_temp": {
+        "name": "Station Feuchtkugeltemperatur"
+      },
+      "station_temp_5cm": {
+        "name": "Station Temperatur 5 cm über Grund"
+      },
+      "station_temp_5cm_min": {
+        "name": "Station Tiefsttemperatur 5 cm über Grund"
+      },
+      "station_temp_min_12h": {
+        "name": "Station Tiefsttemperatur 12h"
+      },
+      "station_temp_max_12h": {
+        "name": "Station Höchsttemperatur 12h"
+      },
+      "station_temp_min_1h": {
+        "name": "Station Tiefsttemperatur 1h"
+      },
+      "station_temp_max_1h": {
+        "name": "Station Höchsttemperatur 1h"
+      },
+      "station_soil_temp_10": {
+        "name": "Station Bodentemperatur 10 cm"
+      },
+      "station_soil_temp_20": {
+        "name": "Station Bodentemperatur 20 cm"
+      },
+      "station_soil_temp_80": {
+        "name": "Station Bodentemperatur 80 cm"
+      },
+      "station_soil_temp_120": {
+        "name": "Station Bodentemperatur 120 cm"
+      },
+      "station_humidity": {
+        "name": "Station Relative Luftfeuchtigkeit"
+      },
+      "station_cloud_coverage": {
+        "name": "Station Bewölkung"
+      },
+      "station_visibility": {
+        "name": "Station Sichtweite"
+      },
+      "station_sun_hours_1h": {
+        "name": "Station Sonnenscheindauer letzte Stunde"
+      },
+      "station_pressure_msl": {
+        "name": "Station Luftdruck auf Meereshöhe"
+      },
+      "station_pressure_qfe": {
+        "name": "Station Luftdruck am Messort"
+      },
+      "station_pressure_change": {
+        "name": "Station Luftdruckänderung (3 h)"
+      },
+      "station_wind_speed": {
+        "name": "Station Windgeschwindigkeit"
+      },
+      "station_wind_direction": {
+        "name": "Station Windrichtung"
+      },
+      "station_wind_gust": {
+        "name": "Station Windböe"
+      },
+      "station_wind_gust_10m": {
+        "name": "Station Böe letzte 10 Minuten"
+      },
+      "station_wind_gust_1h": {
+        "name": "Station Böe letzte Stunde"
+      },
+      "station_snow_height": {
+        "name": "Station Schneehöhe"
+      },
+      "station_precipitation": {
+        "name": "Station Niederschlag im Messzeitraum"
+      },
+      "station_precipitation_10m": {
+        "name": "Station Niederschlag letzte 10 Minuten"
+      },
+      "station_precipitation_1h": {
+        "name": "Station Niederschlag letzte Stunde"
+      },
+      "station_precipitation_3h": {
+        "name": "Station Niederschlag letzte 3 Stunden"
+      },
+      "station_precipitation_6h": {
+        "name": "Station Niederschlag letzte 6 Stunden"
+      },
+      "station_precipitation_12h": {
+        "name": "Station Niederschlag letzte 12 Stunden"
+      },
+      "station_precipitation_24h": {
+        "name": "Station Niederschlag letzte 24 Stunden"
+      },
+      "station_global_radiation_10m": {
+        "name": "Station Globalstrahlung 10 min"
+      },
+      "station_global_radiation_1h": {
+        "name": "Station Globalstrahlung 1 h"
+      },
+      "station_global_radiation_24h": {
+        "name": "Station Globalstrahlung 24 h"
+      },
+      "station_leaf_wet": {
+        "name": "Station Blattnässe"
+      },
+      "station_soil_humidity_10": {
+        "name": "Station Bodenfeuchte 10 cm"
+      },
+      "station_soil_humidity_20": {
+        "name": "Station Bodenfeuchte 20 cm"
+      },
+      "station_soil_humidity_30": {
+        "name": "Station Bodenfeuchte 30 cm"
+      },
+      "station_soil_humidity_60": {
+        "name": "Station Bodenfeuchte 60 cm"
+      },
+      "station_soil_water_pot_10": {
+        "name": "Station Bodenwasserspannung 10 cm"
+      },
+      "station_soil_water_pot_30": {
+        "name": "Station Bodenwasserspannung 30 cm"
+      },
+      "station_soil_water_pot_60": {
+        "name": "Station Bodenwasserspannung 60 cm"
+      },
+      "prec_sum_1h": {
+        "name": "Niederschlag nächste Stunde"
+      },
+      "prec_sum_3h": {
+        "name": "Niederschlag nächste 3 Stunden"
+      },
+      "prec_sum_6h": {
+        "name": "Niederschlag nächste 6 Stunden"
+      },
+      "prec_sum_12h": {
+        "name": "Niederschlag nächste 12 Stunden"
+      },
+      "prec_sum_24h": {
+        "name": "Niederschlag nächste 24 Stunden"
+      },
+      "radiation_sum_24h": {
+        "name": "Globalstrahlung nächste 24 Stunden"
+      },
+      "temp_min_24h": {
+        "name": "Tiefsttemperatur nächste 24 Stunden"
+      },
+      "temp_max_24h": {
+        "name": "Höchsttemperatur nächste 24 Stunden"
+      },
+      "gust_max_24h": {
+        "name": "Stärkste Böe nächste 24 Stunden"
+      },
+      "trend_precip_sum_14d": {
+        "name": "Niederschlag in 14 Tagen insgesamt"
+      },
+      "trend_heat_days": {
+        "name": "Heiße Tage in den nächsten 14 Tagen"
+      },
+      "temp_min_today": {
+        "name": "Tiefsttemperatur heute"
+      },
+      "temp_max_today": {
+        "name": "Höchsttemperatur heute"
+      },
+      "precipitation_today": {
+        "name": "Niederschlag heute"
+      },
+      "precip_probability_today": {
+        "name": "Niederschlagswahrscheinlichkeit heute"
+      },
+      "sun_hours_today": {
+        "name": "Sonnenscheindauer heute"
+      },
+      "wind_gust_today": {
+        "name": "Stärkste Böe heute"
+      },
+      "condition_today": {
+        "name": "Wetterzustand heute",
+        "state": {
+          "clear-night": "Klare Nacht",
+          "cloudy": "Bewölkt",
+          "exceptional": "Außergewöhnliches Wetter",
+          "fog": "Nebel",
+          "hail": "Hagel",
+          "lightning": "Gewitter",
+          "lightning-rainy": "Gewitter mit Regen",
+          "partlycloudy": "Teilweise bewölkt",
+          "pouring": "Starkregen",
+          "rainy": "Regen",
+          "snowy": "Schneefall",
+          "snowy-rainy": "Schneeregen",
+          "sunny": "Sonnig",
+          "windy": "Windig",
+          "windy-variant": "Windig und bewölkt"
+        }
+      },
+      "temp_min_tomorrow": {
+        "name": "Tiefsttemperatur morgen"
+      },
+      "temp_max_tomorrow": {
+        "name": "Höchsttemperatur morgen"
+      },
+      "precipitation_tomorrow": {
+        "name": "Niederschlag morgen"
+      },
+      "precip_probability_tomorrow": {
+        "name": "Niederschlagswahrscheinlichkeit morgen"
+      },
+      "sun_hours_tomorrow": {
+        "name": "Sonnenscheindauer morgen"
+      },
+      "wind_gust_tomorrow": {
+        "name": "Stärkste Böe morgen"
+      },
+      "condition_tomorrow": {
+        "name": "Wetterzustand morgen",
+        "state": {
+          "clear-night": "Klare Nacht",
+          "cloudy": "Bewölkt",
+          "exceptional": "Außergewöhnliches Wetter",
+          "fog": "Nebel",
+          "hail": "Hagel",
+          "lightning": "Gewitter",
+          "lightning-rainy": "Gewitter mit Regen",
+          "partlycloudy": "Teilweise bewölkt",
+          "pouring": "Starkregen",
+          "rainy": "Regen",
+          "snowy": "Schneefall",
+          "snowy-rainy": "Schneeregen",
+          "sunny": "Sonnig",
+          "windy": "Windig",
+          "windy-variant": "Windig und bewölkt"
+        }
+      },
+      "temp_min_day_after_tomorrow": {
+        "name": "Tiefsttemperatur übermorgen"
+      },
+      "temp_max_day_after_tomorrow": {
+        "name": "Höchsttemperatur übermorgen"
+      },
+      "precipitation_day_after_tomorrow": {
+        "name": "Niederschlag übermorgen"
+      },
+      "precip_probability_day_after_tomorrow": {
+        "name": "Niederschlagswahrscheinlichkeit übermorgen"
+      },
+      "sun_hours_day_after_tomorrow": {
+        "name": "Sonnenscheindauer übermorgen"
+      },
+      "wind_gust_day_after_tomorrow": {
+        "name": "Stärkste Böe übermorgen"
+      },
+      "condition_day_after_tomorrow": {
+        "name": "Wetterzustand übermorgen",
+        "state": {
+          "clear-night": "Klare Nacht",
+          "cloudy": "Bewölkt",
+          "exceptional": "Außergewöhnliches Wetter",
+          "fog": "Nebel",
+          "hail": "Hagel",
+          "lightning": "Gewitter",
+          "lightning-rainy": "Gewitter mit Regen",
+          "partlycloudy": "Teilweise bewölkt",
+          "pouring": "Starkregen",
+          "rainy": "Regen",
+          "snowy": "Schneefall",
+          "snowy-rainy": "Schneeregen",
+          "sunny": "Sonnig",
+          "windy": "Windig",
+          "windy-variant": "Windig und bewölkt"
+        }
+      },
+      "risks_today": {
+        "name": "Wetterrisiken heute"
+      },
+      "next_sunrise": {
+        "name": "Nächster Sonnenaufgang"
+      },
+      "next_sunset": {
+        "name": "Nächster Sonnenuntergang"
+      },
+      "next_solar_noon": {
+        "name": "Nächster Sonnenhöchststand"
+      },
+      "next_civil_dawn": {
+        "name": "Nächste bürgerliche Morgendämmerung"
+      },
+      "next_civil_dusk": {
+        "name": "Nächste bürgerliche Abenddämmerung"
+      },
+      "next_nautical_dawn": {
+        "name": "Nächste nautische Morgendämmerung"
+      },
+      "next_nautical_dusk": {
+        "name": "Nächste nautische Abenddämmerung"
+      },
+      "next_astronomical_dawn": {
+        "name": "Nächste astronomische Morgendämmerung"
+      },
+      "next_astronomical_dusk": {
+        "name": "Nächste astronomische Abenddämmerung"
+      },
+      "next_moonrise": {
+        "name": "Nächster Mondaufgang"
+      },
+      "next_moonset": {
+        "name": "Nächster Monduntergang"
+      },
+      "next_full_moon": {
+        "name": "Nächster Vollmond"
+      },
+      "next_new_moon": {
+        "name": "Nächster Neumond"
+      },
+      "moon_phase": {
+        "name": "Mondphase"
+      },
+      "moon_illumination": {
+        "name": "Beleuchteter Mondanteil"
+      },
+      "day_length": {
+        "name": "Tageslänge"
+      },
+      "last_success": {
+        "name": "Letzte erfolgreiche Aktualisierung"
+      },
+      "last_attempt": {
+        "name": "Letzter Aktualisierungsversuch"
+      },
+      "data_age": {
+        "name": "Alter der Wetterdaten"
+      },
+      "model_run": {
+        "name": "Prognoselauf"
+      },
+      "connection_status": {
+        "name": "Verbindungsstatus",
+        "state": {
+          "ok": "Erreichbar",
+          "expired": "Abgelaufen",
+          "forbidden": "Zugriff verweigert",
+          "invalid_location": "Ort fehlt",
+          "invalid_data": "Ungültige Daten",
+          "http_error": "HTTP-Fehler",
+          "rate_limited": "Abruf gesperrt",
+          "cannot_connect": "Nicht erreichbar"
+        }
+      },
+      "consecutive_errors": {
+        "name": "Aufeinanderfolgende Fehler"
+      },
+      "data_source": {
+        "name": "Datenquelle",
+        "state": {
+          "local": "Lokale Datei",
+          "dwd": "DWD Open Data"
+        }
+      },
+      "forecast_hours": {
+        "name": "Lückenlose Vorhersagedauer"
+      }
+    },
+    "binary_sensor": {
+      "stale": {
+        "name": "Daten veraltet"
+      },
+      "is_day": {
+        "name": "Tag"
+      }
+    }
+  }
+}

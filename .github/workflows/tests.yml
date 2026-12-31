@@ -1,0 +1,71 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - name: Install locked development dependencies
+        run: uv sync --locked --group dev
+      - name: Ruff
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+      - name: Check types
+        run: uv run --locked mypy
+      - name: Test Home Assistant and the providers offline
+        run: |
+          uv run --locked pytest -q --cov --cov-report=term-missing
+          uv run --locked coverage report --include='*/provider/*' --fail-under=90
+      - name: Build and verify the installation archive
+        run: uv run --locked python -m scripts.package
+      - name: Check HACS installation from a simulated branch and release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          docker run --rm --platform linux/amd64 --network none -i \
+            -v "$PWD/custom_components:/repo/custom_components:ro" \
+            -v "$PWD/README.md:/repo/README.md:ro" \
+            -v "$PWD/hacs.json:/repo/hacs.json:ro" \
+            --entrypoint python3 \
+            ghcr.io/hacs/action@sha256:cd00fe11ceb74bd469c8511c32d37020c6bb42542d42d37a75be0878c28912a1 \
+            - < scripts/hacs_offline.py
+      - name: Exercise the ZIP in both isolated HA containers with local weather data
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          uv run --locked python -m scripts.smoke --outage
+          uv run --locked python -m scripts.smoke --minimum --outage
+
+  minimum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - name: Check minimum Home Assistant version in a separate environment
+        run: >-
+          uv run --no-project --python 3.14 --isolated
+          --with-requirements tests/requirements-minimum.txt python -m pytest -q

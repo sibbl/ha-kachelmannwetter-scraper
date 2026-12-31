@@ -1,0 +1,47 @@
+[project]
+name = "ha-kachelmannwetter-scraper"
+version = "0.1.1"
+description = "Home Assistant weather integration for local snapshots and optional DWD Open Data"
+requires-python = ">=3.14.2"
+license = "MIT"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest-homeassistant==2026.12.4",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-p no:respx --strict-markers --disable-socket --allow-unix-socket"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 95
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF", "SIM", "C4", "DTZ"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+explicit_package_bases = true
+files = ["custom_components/kachelmannwetter_scraper"]
+
+[tool.coverage.run]
+branch = true
+source = ["custom_components/kachelmannwetter_scraper"]
+
+[tool.coverage.report]
+show_missing = true
+
+[[tool.mypy.overrides]]
+module = ["astral", "astral.*"]
+follow_untyped_imports = true

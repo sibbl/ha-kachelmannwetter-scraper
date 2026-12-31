@@ -1,0 +1,14 @@
+{
+  "domain": "kachelmannwetter_scraper",
+  "name": "Kachelmannwetter Scraper",
+  "categories": ["weather_alerts.forecasts"],
+  "codeowners": ["@sibbl"],
+  "config_flow": true,
+  "connectivity": ["cloud", "host"],
+  "documentation": "https://github.com/sibbl/ha-kachelmannwetter-scraper",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/sibbl/ha-kachelmannwetter-scraper/issues",
+  "requirements": [],
+  "version": "0.1.1"
+}

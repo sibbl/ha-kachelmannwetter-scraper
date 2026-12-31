@@ -1,0 +1,33 @@
+name: Fehler melden
+description: Problem mit der Einrichtung, einem Sensor oder der Vorhersage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Dieses Issue ist öffentlich.** Verwende Beispieldaten. Entferne Namen, private Adressen, Koordinaten und Zugangsdaten. Bitte keine vollständigen Protokolle, Diagnosearchive oder Backups hochladen.
+
+        [Sicherheitsprobleme vertraulich melden](https://github.com/sibbl/ha-kachelmannwetter-scraper/security/advisories/new)
+  - type: input
+    id: versions
+    attributes:
+      label: Welche Versionen verwendest du?
+      description: Home Assistant Core und Version der Integration
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Datenquelle
+      options:
+        - DWD Open Data
+        - Lokale JSON-Datei
+        - Keine Quelle ausgewählt
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Was ist passiert und welches Ergebnis hast du erwartet?
+      description: Beschreibe die Schritte mit neutralen Beispielen und zitiere nur den nötigen Teil einer bereinigten Fehlermeldung.
+    validations:
+      required: true

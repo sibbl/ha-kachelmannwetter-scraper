@@ -1,0 +1,291 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "is_day": {
+        "default": "mdi:theme-light-dark",
+        "state": {
+          "off": "mdi:weather-night",
+          "on": "mdi:weather-sunny"
+        }
+      }
+    },
+    "sensor": {
+      "cloud_coverage": {
+        "default": "mdi:weather-cloudy"
+      },
+      "cloud_coverage_high": {
+        "default": "mdi:weather-cloudy"
+      },
+      "cloud_coverage_low": {
+        "default": "mdi:weather-cloudy"
+      },
+      "cloud_coverage_medium": {
+        "default": "mdi:weather-cloudy"
+      },
+      "condition": {
+        "default": "mdi:weather-partly-cloudy",
+        "state": {
+          "clear-night": "mdi:weather-night",
+          "cloudy": "mdi:weather-cloudy",
+          "exceptional": "mdi:alert-circle-outline",
+          "fog": "mdi:weather-fog",
+          "hail": "mdi:weather-hail",
+          "lightning": "mdi:weather-lightning",
+          "lightning-rainy": "mdi:weather-lightning-rainy",
+          "partlycloudy": "mdi:weather-partly-cloudy",
+          "pouring": "mdi:weather-pouring",
+          "rainy": "mdi:weather-rainy",
+          "snowy": "mdi:weather-snowy",
+          "snowy-rainy": "mdi:weather-snowy-rainy",
+          "sunny": "mdi:weather-sunny",
+          "windy": "mdi:weather-windy",
+          "windy-variant": "mdi:weather-windy-variant"
+        }
+      },
+      "condition_day_after_tomorrow": {
+        "default": "mdi:weather-partly-cloudy",
+        "state": {
+          "clear-night": "mdi:weather-night",
+          "cloudy": "mdi:weather-cloudy",
+          "exceptional": "mdi:alert-circle-outline",
+          "fog": "mdi:weather-fog",
+          "hail": "mdi:weather-hail",
+          "lightning": "mdi:weather-lightning",
+          "lightning-rainy": "mdi:weather-lightning-rainy",
+          "partlycloudy": "mdi:weather-partly-cloudy",
+          "pouring": "mdi:weather-pouring",
+          "rainy": "mdi:weather-rainy",
+          "snowy": "mdi:weather-snowy",
+          "snowy-rainy": "mdi:weather-snowy-rainy",
+          "sunny": "mdi:weather-sunny",
+          "windy": "mdi:weather-windy",
+          "windy-variant": "mdi:weather-windy-variant"
+        }
+      },
+      "condition_today": {
+        "default": "mdi:weather-partly-cloudy",
+        "state": {
+          "clear-night": "mdi:weather-night",
+          "cloudy": "mdi:weather-cloudy",
+          "exceptional": "mdi:alert-circle-outline",
+          "fog": "mdi:weather-fog",
+          "hail": "mdi:weather-hail",
+          "lightning": "mdi:weather-lightning",
+          "lightning-rainy": "mdi:weather-lightning-rainy",
+          "partlycloudy": "mdi:weather-partly-cloudy",
+          "pouring": "mdi:weather-pouring",
+          "rainy": "mdi:weather-rainy",
+          "snowy": "mdi:weather-snowy",
+          "snowy-rainy": "mdi:weather-snowy-rainy",
+          "sunny": "mdi:weather-sunny",
+          "windy": "mdi:weather-windy",
+          "windy-variant": "mdi:weather-windy-variant"
+        }
+      },
+      "condition_tomorrow": {
+        "default": "mdi:weather-partly-cloudy",
+        "state": {
+          "clear-night": "mdi:weather-night",
+          "cloudy": "mdi:weather-cloudy",
+          "exceptional": "mdi:alert-circle-outline",
+          "fog": "mdi:weather-fog",
+          "hail": "mdi:weather-hail",
+          "lightning": "mdi:weather-lightning",
+          "lightning-rainy": "mdi:weather-lightning-rainy",
+          "partlycloudy": "mdi:weather-partly-cloudy",
+          "pouring": "mdi:weather-pouring",
+          "rainy": "mdi:weather-rainy",
+          "snowy": "mdi:weather-snowy",
+          "snowy-rainy": "mdi:weather-snowy-rainy",
+          "sunny": "mdi:weather-sunny",
+          "windy": "mdi:weather-windy",
+          "windy-variant": "mdi:weather-windy-variant"
+        }
+      },
+      "connection_status": {
+        "default": "mdi:access-point"
+      },
+      "consecutive_errors": {
+        "default": "mdi:counter"
+      },
+      "data_source": {
+        "default": "mdi:database",
+        "state": {
+          "dwd": "mdi:cloud-download",
+          "local": "mdi:file-document-outline"
+        }
+      },
+      "day_length": {
+        "default": "mdi:sun-clock"
+      },
+      "forecast_hours": {
+        "default": "mdi:weather-cloudy-clock"
+      },
+      "frost_probability": {
+        "default": "mdi:snowflake-thermometer"
+      },
+      "moon_illumination": {
+        "default": "mdi:moon-waning-crescent"
+      },
+      "moon_phase": {
+        "default": "mdi:moon-waxing-gibbous"
+      },
+      "next_astronomical_dawn": {
+        "default": "mdi:weather-sunset"
+      },
+      "next_astronomical_dusk": {
+        "default": "mdi:weather-sunset"
+      },
+      "next_civil_dawn": {
+        "default": "mdi:weather-sunset"
+      },
+      "next_civil_dusk": {
+        "default": "mdi:weather-sunset"
+      },
+      "next_full_moon": {
+        "default": "mdi:moon-full"
+      },
+      "next_moonrise": {
+        "default": "mdi:weather-night"
+      },
+      "next_moonset": {
+        "default": "mdi:weather-night"
+      },
+      "next_nautical_dawn": {
+        "default": "mdi:weather-sunset"
+      },
+      "next_nautical_dusk": {
+        "default": "mdi:weather-sunset"
+      },
+      "next_new_moon": {
+        "default": "mdi:moon-new"
+      },
+      "next_solar_noon": {
+        "default": "mdi:sun-clock"
+      },
+      "next_sunrise": {
+        "default": "mdi:weather-sunset-up"
+      },
+      "next_sunset": {
+        "default": "mdi:weather-sunset-down"
+      },
+      "precip_probability": {
+        "default": "mdi:weather-rainy"
+      },
+      "precip_probability_day_after_tomorrow": {
+        "default": "mdi:weather-rainy"
+      },
+      "precip_probability_today": {
+        "default": "mdi:weather-rainy"
+      },
+      "precip_probability_tomorrow": {
+        "default": "mdi:weather-rainy"
+      },
+      "radiation_sum_24h": {
+        "default": "mdi:sun-wireless"
+      },
+      "rain_probability": {
+        "default": "mdi:weather-pouring"
+      },
+      "risks_today": {
+        "default": "mdi:alert-outline"
+      },
+      "snow_amount": {
+        "default": "mdi:snowflake"
+      },
+      "snow_height": {
+        "default": "mdi:snowflake-thermometer"
+      },
+      "snow_line": {
+        "default": "mdi:snowflake"
+      },
+      "station_cloud_coverage": {
+        "default": "mdi:weather-cloudy"
+      },
+      "station_global_radiation_10m": {
+        "default": "mdi:sun-wireless"
+      },
+      "station_global_radiation_1h": {
+        "default": "mdi:sun-wireless"
+      },
+      "station_global_radiation_24h": {
+        "default": "mdi:sun-wireless"
+      },
+      "station_leaf_wet": {
+        "default": "mdi:leaf"
+      },
+      "station_pressure_change": {
+        "default": "mdi:gauge"
+      },
+      "station_snow_height": {
+        "default": "mdi:snowflake-thermometer"
+      },
+      "station_soil_humidity_10": {
+        "default": "mdi:water-percent"
+      },
+      "station_soil_humidity_20": {
+        "default": "mdi:water-percent"
+      },
+      "station_soil_humidity_30": {
+        "default": "mdi:water-percent"
+      },
+      "station_soil_humidity_60": {
+        "default": "mdi:water-percent"
+      },
+      "station_soil_water_pot_10": {
+        "default": "mdi:water-alert"
+      },
+      "station_soil_water_pot_30": {
+        "default": "mdi:water-alert"
+      },
+      "station_soil_water_pot_60": {
+        "default": "mdi:water-alert"
+      },
+      "station_sun_hours_1h": {
+        "default": "mdi:white-balance-sunny"
+      },
+      "station_visibility": {
+        "default": "mdi:eye"
+      },
+      "sun_hours_1h": {
+        "default": "mdi:white-balance-sunny"
+      },
+      "sun_hours_day_after_tomorrow": {
+        "default": "mdi:white-balance-sunny"
+      },
+      "sun_hours_today": {
+        "default": "mdi:white-balance-sunny"
+      },
+      "sun_hours_tomorrow": {
+        "default": "mdi:white-balance-sunny"
+      },
+      "sun_probability": {
+        "default": "mdi:weather-sunny"
+      },
+      "thunderstorm_probability": {
+        "default": "mdi:weather-lightning"
+      },
+      "trend_heat_days": {
+        "default": "mdi:thermometer-alert"
+      },
+      "trend_precip_sum_14d": {
+        "default": "mdi:calendar-range"
+      },
+      "uv_index": {
+        "default": "mdi:weather-sunny"
+      },
+      "visibility": {
+        "default": "mdi:eye"
+      },
+      "weather_symbol": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "wind_cardinal": {
+        "default": "mdi:compass-outline"
+      },
+      "wmo_code": {
+        "default": "mdi:numeric"
+      }
+    }
+  }
+}

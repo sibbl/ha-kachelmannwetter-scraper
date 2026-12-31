@@ -1,0 +1,6 @@
+# Separate environment for the minimum HA release declared in hacs.json.
+homeassistant==2026.10.4
+pytest-homeassistant-custom-component==0.13.375
+# Core's own package_constraints.txt for the two transitive Bluetooth packages.
+habluetooth==7.1.2
+bluetooth-auto-recovery==1.6.4
