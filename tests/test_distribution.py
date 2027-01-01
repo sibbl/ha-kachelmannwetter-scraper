@@ -75,7 +75,7 @@ def test_installer_excludes_local_files_and_rejects_symlinks(tmp_path, monkeypat
         (component / path).write_text("private test content")
     archive_path = build(root / "dist")
     with ZipFile(archive_path) as archive:
-        assert len(archive.namelist()) == 29
+        assert len(archive.namelist()) == 36
         assert all(b"private test content" not in archive.read(n) for n in archive.namelist())
     asset = component / "provider/stations.json"
     asset.unlink()

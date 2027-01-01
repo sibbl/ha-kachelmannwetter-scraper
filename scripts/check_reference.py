@@ -68,7 +68,7 @@ async def verify(folder: Path) -> None:
     ]
     rows = {}
     for line in MATRIX.splitlines():
-        if line.startswith("| `") and line.count("|") == 8:
+        if line.startswith("| `") and line.count("|") == 9:
             values = [item.strip(" `") for item in line.split("|")]
             rows[values[1]] = values[2:6]
     assert len(rows) == 95

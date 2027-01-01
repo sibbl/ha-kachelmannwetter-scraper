@@ -96,6 +96,8 @@ def test_forecast_horizon_ignores_metadata_without_weather():
 @pytest.mark.parametrize(
     ("symbol", "expected"),
     [
+        ("cloudcoverage-8", "cloudy"),
+        ("precipitation-rain1", "rainy"),
         ("sunshine_night", "clear-night"),
         ("sunshine", "sunny"),
         ("overcast", "cloudy"),

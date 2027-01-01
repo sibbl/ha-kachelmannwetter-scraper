@@ -14,6 +14,7 @@ from .fields import (
     WIND,
 )
 from .forecast import PERIODS, SUFFIXES
+from .provider.compact import DERIVED, HTML_FIELDS
 from .provider.dwd import DERIVED_FIELDS, MODEL_FIELDS, STATION_FIELDS
 
 
@@ -87,3 +88,20 @@ def dwd_source(spec: SensorSpec) -> str | None:
                 return None
             return None if spec.field == "precip_probability" else "calculated"
     return None
+
+
+def html_source(spec: SensorSpec) -> str | None:
+    """HTML capabilities, independent of the layout or contents of a live page."""
+    if spec.group == "diagnostic":
+        return "diagnostic"
+    if spec.group == "forecast":
+        if spec.key in {"risks_today", "radiation_sum_24h"}:
+            return None
+        if spec.field == "precip_probability":
+            return "trend"
+        if spec.field == "condition":
+            return "calculated"
+        return "daily" if spec.field else "calculated"
+    if spec.key in DERIVED:
+        return "calculated"
+    return "compact" if spec.key in HTML_FIELDS else None

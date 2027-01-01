@@ -1,4 +1,4 @@
-"""Strict, versioned interchange format. Never interpret a web page as data."""
+"""Strict, versioned interchange format. Only normalized values enter the cache."""
 
 from datetime import UTC, date, datetime, time, timedelta
 from math import isfinite
@@ -151,8 +151,6 @@ def parse_document(doc: dict[str, Any], location: str) -> Report:
         ):
             raise ValueError
         current = _values(doc["current"], CURRENT_FIELDS, units)
-        if not current:
-            raise ValueError
         station = _values(doc.get("station", {}), STATION, units)
         station_time = timestamp(doc["station_time"]) if station else None
         run = timestamp(doc["run"]) if doc.get("run") is not None else None
@@ -165,6 +163,12 @@ def parse_document(doc: dict[str, Any], location: str) -> Report:
             if "sun_hours" in values and number(values["sun_hours"]) > 1:
                 raise ValueError
             hourly[instant] = values
+        if not current and not (
+            doc["kind"] == "model"
+            and run
+            and any("temperature" in row for row in hourly.values())
+        ):
+            raise ValueError
         daily: dict[date, Values] = {}
         for day in doc.get("daily", []):
             day_key = date.fromisoformat(day["date"])

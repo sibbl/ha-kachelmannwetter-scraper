@@ -16,8 +16,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_utc_time_change
 from homeassistant.util import dt as dt_util
 
-from .catalog import SENSORS, SensorSpec, dwd_source
-from .const import DOMAIN, DWD
+from .catalog import SENSORS, SensorSpec, dwd_source, html_source
+from .const import DOMAIN, DWD, HTML, LOCAL, WEB
 from .coordinator import WeatherEntry, expiry
 from .entity import WeatherBase
 from .fields import BOUNDS, CONDITIONS, DEGREES, PRESSURE, TEMPERATURE, TIMESTAMP, WIND
@@ -70,7 +70,7 @@ _ENUMS = {
     "wind_cardinal": list(_COMPASS),
     "condition": sorted(CONDITIONS),
     **{f"condition_{suffix}": sorted(CONDITIONS) for suffix in SUFFIXES},
-    "data_source": ["local", "dwd"],
+    "data_source": [LOCAL, DWD, HTML, WEB],
     "connection_status": [
         "ok",
         "expired",
@@ -80,6 +80,11 @@ _ENUMS = {
         "rate_limited",
         "forbidden",
         "http_error",
+        "invalid_proxy",
+        "proxy_error",
+        "browser_unavailable",
+        "browser_required",
+        "client_unavailable",
     ],
 }
 
@@ -106,6 +111,14 @@ def _description(spec: SensorSpec) -> SensorEntityDescription:
         entity_category=EntityCategory.DIAGNOSTIC if spec.group == "diagnostic" else None,
         suggested_display_precision=1 if unit in (TEMPERATURE, WIND, "mm", PRESSURE) else None,
     )
+
+
+def _supported(spec: SensorSpec, source: str) -> bool:
+    if source == DWD:
+        return dwd_source(spec) is not None
+    if source in {HTML, WEB}:
+        return html_source(spec) is not None
+    return True
 
 
 async def async_setup_entry(
@@ -135,7 +148,7 @@ async def async_setup_entry(
         WeatherSensor(entry, spec)
         for spec in SENSORS
         if (spec.group == "diagnostic" or spec.group in groups)
-        and (entry.runtime_data.source != DWD or dwd_source(spec) is not None)
+        and _supported(spec, entry.runtime_data.source)
     )
 
 
@@ -295,6 +308,8 @@ class WeatherSensor(WeatherBase, SensorEntity):
                     "model" if spec.field in report.daily.get(day, {}) else "calculated"
                 )
                 attrs["date"] = day.isoformat()
+                if "model_run" in row and spec.field in report.daily.get(day, {}):
+                    attrs["model_run"] = row["model_run"]
                 if "model_runs" in row:
                     attrs["model_runs"] = row["model_runs"]
                 if spec.field == "precip_probability":
@@ -326,8 +341,25 @@ class WeatherSensor(WeatherBase, SensorEntity):
             spec.key == "wind_cardinal"
             or (spec.key == "condition" and "condition" not in self.current)
             or (c.source == DWD and dwd_source(spec) == "calculated")
+            or (c.source in {WEB, HTML} and html_source(spec) == "calculated")
         )
         attrs = self.provenance("calculated" if calculated else report.kind)
+        if c.source in {WEB, HTML} and c.projected_at:
+            row = report.hourly.get(c.projected_at, {})
+            if run := label(row, "model_run"):
+                attrs["model_run"] = run
+            if spec.key == "precipitation_1h":
+                attrs.update(
+                    {key: row[key] for key in ("rain_amount", "snow_amount") if key in row}
+                )
+            if spec.key == "precip_probability":
+                attrs.update(
+                    {
+                        key: row[key]
+                        for key in ("prec_prob_1mm", "prec_prob_10mm")
+                        if key in row
+                    }
+                )
         attrs["measured_at" if report.kind == "station" else "valid_at"] = (
             c.projected_at or report.valid_at
         ).isoformat()

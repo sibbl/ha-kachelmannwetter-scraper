@@ -120,3 +120,25 @@ async def entry(hass, local_file):
     result = await flow(hass)
     assert result["type"] == "create_entry", result
     return result["result"]
+
+
+@pytest.fixture(scope="session")
+def capture():
+    """Private, unmodified chart documents. Never substitute sample forecasts."""
+    import os
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from custom_components.kachelmannwetter_scraper.provider.access import site_id
+
+    if not os.getenv("KWS_REAL_DIR") or not os.getenv("KWS_LOCATION"):
+        pytest.skip("Set KWS_REAL_DIR and KWS_LOCATION for real chart comparisons")
+    root = Path(os.environ["KWS_REAL_DIR"])
+    source = root / "compact.html"
+    return SimpleNamespace(
+        root=root,
+        location=site_id(os.environ["KWS_LOCATION"]),
+        now=datetime.fromtimestamp(source.stat().st_mtime, UTC),
+        compact=source.read_bytes(),
+        trend=(root / "trend.html").read_bytes(),
+    )

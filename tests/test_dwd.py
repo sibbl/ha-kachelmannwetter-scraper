@@ -146,8 +146,7 @@ def test_extra_values_without_extra_requests():
 def test_model_change_reuses_only_past_hours_for_complete_days():
     from datetime import timedelta
 
-    from custom_components.kachelmannwetter_scraper.forecast import build_view
-    from custom_components.kachelmannwetter_scraper.provider.dwd import keep_today
+    from custom_components.kachelmannwetter_scraper.forecast import build_view, keep_today
 
     old = parse_dwd(KMZ, None, "10471", NOW)
     later = NOW + timedelta(hours=12)

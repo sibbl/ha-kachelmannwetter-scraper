@@ -36,6 +36,12 @@ jobs:
         run: |
           uv run --locked pytest -q --cov --cov-report=term-missing
           uv run --locked coverage report --include='*/provider/*' --fail-under=90
+      - name: Run the provider without Home Assistant
+        env:
+          COVERAGE_FILE: .coverage-provider
+        run: >-
+          uv run --isolated --no-project --python 3.14
+          --with-requirements tests/requirements-provider.txt python -m scripts.test_provider
       - name: Build and verify the installation archive
         run: uv run --locked python -m scripts.package
       - name: Check HACS installation from a simulated branch and release

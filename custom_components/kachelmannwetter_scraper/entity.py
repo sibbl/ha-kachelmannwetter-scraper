@@ -5,7 +5,7 @@ from typing import Any
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, DWD, NAME
+from .const import DOMAIN, DWD, HTML, NAME, WEB
 from .coordinator import WeatherCoordinator, WeatherEntry
 from .models import Values
 
@@ -22,11 +22,15 @@ class WeatherBase(CoordinatorEntity[WeatherCoordinator]):
             name=entry.title,
             entry_type=DeviceEntryType.SERVICE,
             manufacturer=NAME,
-            model="DWD Open Data" if dwd else "JSON",
+            model={DWD: "DWD Open Data", HTML: "HTML", WEB: "Kachelmannwetter · HTML"}.get(
+                self.coordinator.source, "JSON"
+            ),
         )
         self._attr_attribution = (
             "Deutscher Wetterdienst (DWD), CC BY 4.0 · MOSMIX / POI, normalized"
             if dwd
+            else "Kachelmannwetter"
+            if self.coordinator.source == WEB
             else None
         )
 

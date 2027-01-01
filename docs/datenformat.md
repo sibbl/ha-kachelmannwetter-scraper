@@ -7,7 +7,7 @@ Der lokale Modus liest eine eigene Datei pro Standort direkt aus dem HA-Konfigur
 - Pfad relativ zum HA-Konfigurationsordner ist `kachelmannwetter_scraper/<kennung>.json`. Dieser Ordner liegt neben `custom_components`. Beispiel für eine Kennung ist `musterstadt`.
 - Die Kennung besteht aus 1 bis 64 Kleinbuchstaben des englischen Alphabets, Ziffern, Bindestrichen oder Unterstrichen. Sie beginnt mit einem Buchstaben oder einer Ziffer. Regulärer Ausdruck `[a-z0-9][a-z0-9_-]{0,63}`.
 - UTF-8, maximal 1 MiB, keine doppelten JSON-Schlüssel. Ordner und Datei dürfen keine symbolischen Links sein. Bei einem Schreibvorgang empfiehlt sich eine temporäre Datei mit anschließendem atomarem Umbenennen.
-- Eine gültige Wetterdatei enthält mindestens `version`, `location`, `timezone`, `kind`, `valid_at` und ein nicht leeres `current` mit einem fachlichen Wert.
+- Eine gültige Wetterdatei enthält mindestens `version`, `location`, `timezone`, `kind`, `valid_at` und `current`. Dieses Objekt enthält normalerweise mindestens einen fachlichen Wert. Bei `kind: model` mit `run` und mindestens einer stündlichen Temperatur kann `current` leer bleiben, wenn noch keine gültige aktuelle Stunde vorliegt. Im JSON-Modus bleibt der aktuelle Zustand an den Inhalt der Datei gebunden.
 
 Dieser gekürzte historische Datensatz stammt vom Deutschen Wetterdienst, Station Leipzig-Holzhausen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Die Zeitreihen sind gekürzt, die Werte in die Zieleinheiten überführt und das Symbol aus dem Modellcode abgeleitet. Die [vollständige Beispieldatei](../tests/fixtures/10471.json) enthält zusätzliche Werte. Nach Ablauf ist sie für einen Parser-Test geeignet. Die Einrichtung in HA verlangt aktuelle Daten.
 
@@ -57,7 +57,7 @@ Dieser gekürzte historische Datensatz stammt vom Deutschen Wetterdienst, Statio
 | `station` | Optionales Objekt mit [Stationsfeldern](../README.md#stationsmessungen) einschließlich des Präfixes `station_`. Das Feld `station_pressure_change` enthält die gemeldete Änderung in hPa in den drei Stunden vor `station_time`. |
 | `station_time` | Zeitstempel für alle Werte in `station`, bei vorhandenen Stationswerten erforderlich. |
 | `hourly` | Optionale Liste mit maximal 400 verschiedenen Stundenzeitpunkten. Die Zeilen brauchen `time` mit explizitem UTC-Offset. |
-| `daily` | Optionale Liste mit maximal 32 verschiedenen lokalen Kalenderdaten. Die Zeilen brauchen `date` im Format `YYYY-MM-DD`. Die Wetterkarte verwendet höchstens die 14 Tage ab heute. Weitere Daten können für zukünftige Himmelsereignisse dienen. |
+| `daily` | Optionale Liste mit maximal 32 verschiedenen lokalen Kalenderdaten. Die Zeilen brauchen `date` im Format `YYYY-MM-DD`. Die Wetterkarte zeigt bis zu 14 Tage. Falls die Wetterprognose erst morgen beginnt, kann sie auch den vierzehnten Tag nach heute enthalten. Weitere Daten können für zukünftige Himmelsereignisse dienen. |
 | `units` | Optionale Zuordnung von Feldschlüsseln zu abweichenden Einheiten. Sie gilt im gesamten Dokument für den jeweiligen Schlüssel. |
 
 `null` und weggelassene Werte bedeuten „fehlt“. Eine echte Null bleibt erhalten. Numerische Werte sind als Zahl oder Dezimalzeichenkette mit Punkt oder Komma zulässig. Verwende für Wahrheitswerte `true` und `false`. Ungültige Zeitzonen, doppelte UTC-Zeitpunkte, unbekannte Wetterfelder, nicht endliche Zahlen und unplausible Werte wie 130 % Luftfeuchtigkeit verwerfen den Datenstand. Zeitangaben ohne UTC-Offset sind unzulässig.
@@ -91,7 +91,7 @@ Fehlt `condition`, können bekannte Symbole in `weather_symbol` übersetzt werde
 
 ### Stündliche Vorhersage
 
-Neben den aktuellen Feldern sind `precipitation` in mm, `sun_hours` in h, `radiation` in Wh/m² und `model_run` als Zeitstempel möglich. `precipitation` steht für die eine am Zeitstempel endende Stunde. `precipitation_1h` in `current` ist dagegen die letzte abgeschlossene Stunde des aktuellen Berichts.
+Weitere optionale Felder sind `rain_amount` in mm sowie `prec_prob_1mm` und `prec_prob_10mm` in %. Neben den aktuellen Feldern sind `precipitation` in mm, `sun_hours` in h, `radiation` in Wh/m² und `model_run` als Zeitstempel möglich. `precipitation` steht für die eine am Zeitstempel endende Stunde. `precipitation_1h` in `current` ist dagegen die letzte abgeschlossene Stunde des aktuellen Berichts.
 
 Bei einer Stundenzeile mit `is_day` gibt die Wetterentität denselben Wahrheitswert zusätzlich als natives HA-Feld `is_daytime` aus. Damit zeigt die Standardkarte bei leichter Bewölkung das Tag- oder Nachtsymbol. Fehlt die Angabe, bleibt auch `is_daytime` offen. Der DWD-Provider berechnet `is_day` für jede Modellstunde aus Sonnenaufgang und Sonnenuntergang am Standort.
 
@@ -99,7 +99,7 @@ Die zusätzlichen Referenzfelder `prec_6h`, `prec_12h`, `prec_24h`, `prec_total`
 
 ### Tägliche Vorhersage
 
-Tageszeilen enthalten neben `date` wahlweise `temp_max` und `temp_min` in °C, `precipitation` in mm, `precip_probability` in %, `sun_hours` in h, `wind_gust` in m/s und `condition`. Die Endungen `_today`, `_tomorrow` und `_day_after_tomorrow` in den Sensoren ergänzt die Integration. Diese Endungen gehören nicht in die Eingabedatei. Für Tageszeilen mit vorhandenem Maximum hat `temp_max` Vorrang vor den aus Stunden berechneten Werten.
+Tageszeilen enthalten neben `date` wahlweise `model_run` mit UTC-Offset, `temp_max` und `temp_min` in °C, `precipitation` in mm, `precip_probability` in %, `sun_hours` in h, `wind_gust` in m/s und `condition`. Die Endungen `_today`, `_tomorrow` und `_day_after_tomorrow` in den Sensoren ergänzt die Integration. Diese Endungen gehören nicht in die Eingabedatei. Für Tageszeilen mit vorhandenem Maximum hat `temp_max` Vorrang vor den aus Stunden berechneten Werten.
 
 | Zusätzliche Tagesdaten | Format |
 |---|---|
@@ -114,7 +114,7 @@ Ein Feld darf fehlen. Für die automatische Ermittlung von Tageswerten müssen a
 
 ## Einen weiteren Provider anbinden
 
-1. Prüfe belegbare Nutzungsrechte, den erlaubten Abfrageweg, Rate Limits und die Erlaubnis zur Weitergabe von Testdaten.
+1. Bestimme das Datenformat, die Einheiten, den Zeitbezug und die Abrufgrenzen der Quelle. Für einen anderen HTTP-Client genügt die [Schnittstelle für den Seitenabruf](html.md#den-client-austauschen).
 2. Implementiere das Protokoll `Provider` aus [provider/__init__.py](../custom_components/kachelmannwetter_scraper/provider/__init__.py). `async fetch(now)` liefert einen normalisierten `Report` für genau einen Standort oder einen `ProviderError` mit stabilem Fehlercode und optionaler UTC-Wartefrist. Die Datentypen stehen in [models.py](../custom_components/kachelmannwetter_scraper/models.py).
 3. Reiche eine bestehende `aiohttp.ClientSession` von HA ein. Setze feste Ziele, Grenzen für Zeit und Größe und prüfe Antworten vor dem Speichern. Verschiebe Datei- oder rechenintensive Parserarbeit in einen Worker. Führe keine HTTP-Aufrufe aus Entitätsmethoden aus.
 4. Registriere den Provider in `provider_for`, der Quellenauswahl des Config Flow, den Übersetzungen und der Diagnose. Passe die unterstützten Felder und die Angabe der Herkunft an.

@@ -6,6 +6,7 @@ HA configuration, auth tokens, a fixed port, or the host's network namespace.
 
 import argparse
 import asyncio
+import itertools
 import json
 import os
 import re
@@ -14,7 +15,7 @@ import subprocess
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from shutil import copyfile
+from shutil import copy2, copyfile
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from zoneinfo import ZoneInfo
@@ -23,6 +24,8 @@ import requests
 import yaml
 from aiohttp import ClientSession
 
+from custom_components.kachelmannwetter_scraper.catalog import SENSORS, html_source
+from custom_components.kachelmannwetter_scraper.provider.access import site_id
 from tests.conftest import ALL_GROUPS, SITE, document
 
 from .package import DOMAIN, ROOT, build
@@ -52,6 +55,7 @@ logger:
   default: warning
   logs:
     custom_components.kachelmannwetter_scraper.provider.client: debug
+    custom_components.kachelmannwetter_scraper.provider.website: debug
 """
 
 CARD_CONFIG = """lovelace:
@@ -69,18 +73,29 @@ MUSHROOM_CONFIG = """  resource_mode: yaml
 """
 
 
-def dashboard(weather_id: str, *, live: bool, mushroom: bool) -> dict:
+def dashboard(
+    entities: dict[str, str], *, live: bool, mushroom: bool, charts: bool = False
+) -> dict:
     """Render the README examples, with headings identifying the test data."""
+    weather_id = entities["weather"]
     examples = re.findall(r"```yaml\n(.*?)```", (ROOT / "README.md").read_text(), re.DOTALL)
     stack = yaml.safe_load(examples[0])
     for card, title in zip(stack["cards"], ("Stunden", "Tage"), strict=True):
-        if live:
+        if charts:
+            card.update(entity=weather_id, name=f"Kachelmannwetter · {title}")
+        elif live:
             card.update(entity=weather_id, name=f"DWD Leipzig-Holzhausen · {title}")
         else:
             assert card["entity"] == weather_id
             card["name"] = f"Musterstadt · {title} · Testdaten"
     if mushroom:
-        stack["cards"].append(yaml.safe_load(examples[1]))
+        group = yaml.safe_load(examples[1])
+        for card, field in zip(group["cards"], ("temperature", "prec_sum_3h"), strict=True):
+            if charts:
+                card["entity"] = entities[field]
+            else:
+                assert card["entity"] == entities[field]
+        stack["cards"].append(group)
     return {"views": [{"title": "Wettertest", "cards": [stack]}]}
 
 
@@ -140,7 +155,7 @@ class Instance:
             timeout=45,
         )
         if not response.ok:
-            raise RuntimeError(f"{path}: HTTP {response.status_code} {response.text[:220]}")
+            raise RuntimeError(f"HA API HTTP {response.status_code}")
         return response.json()
 
     def login(self):
@@ -173,19 +188,28 @@ class Instance:
             self.refresh = credentials["refresh_token"]
         self.http.headers["Authorization"] = "Bearer " + self.token
 
-    def configure(self, location, title, *, live=False, duplicate=False):
+    def configure(self, location, title, *, live=False, duplicate=False, charts=None):
         path = "config/config_entries/flow"
         init = self.call(path, {"handler": DOMAIN})
         assert init.get("step_id") == "user", init
         url = path + "/" + init["flow_id"]
-        form = self.call(url, {"source": "dwd" if live else "local"})
-        assert form.get("step_id") == ("station" if live else "location"), form
+        source = charts or ("dwd" if live else "local")
+        form = self.call(url, {"source": source})
+        assert (
+            form.get("step_id")
+            == {
+                "dwd": "station",
+                "local": "location",
+                "kachelmannwetter": "web",
+                "html": "html",
+            }[source]
+        )
         done = self.call(
             url,
             {
                 "location": location,
                 "name": title,
-                "groups": ALL_GROUPS,
+                "groups": ["current", "extended", "forecast"] if charts else ALL_GROUPS,
                 "interval": 60,
             },
         )
@@ -238,6 +262,7 @@ class Instance:
                         "last_success",
                         "station_temperature",
                     )
+                    if k in entities
                 },
                 flush=True,
             )
@@ -334,6 +359,75 @@ class Instance:
             {"type": kind, "entity_id": entity},
         )
         return result["service_response"][entity]["forecast"]
+
+    def check_charts(self, source, location):
+        """Check real forecasts and the actual normalized cache through HA's API."""
+        status = self.state("connection_status")["state"]
+        print("Chart connection", status, flush=True)
+        assert status == "ok", status
+        assert self.state("data_source")["state"] == source
+        # A local copy can already be older than two polling intervals.
+        # Re-reading such a file must never reset its age.
+        age_minutes = int(self.state("data_age")["state"])
+        stale = source == "html" and age_minutes >= 120
+        assert self.state("stale")["state"] == ("on" if stale else "off")
+        weather = self.state("weather")
+        current = self.state("temperature")
+        assert weather["attributes"]["source"] == "model"
+        assert current["attributes"]["provider"] == source
+        diag = self.call("diagnostics/config_entry/" + self.entry_id)
+        serial = json.dumps(diag).lower()
+        assert location not in serial and location.partition("-")[0] not in serial
+        assert diag["data"]["source"] == source
+        assert not diag["data"]["expired"]
+        assert diag["data"]["stale"] == stale
+        assert self.state("model_run")["state"] != "unknown"
+        print(
+            "Model run",
+            self.state("model_run")["state"],
+            "current hour known",
+            current["state"] != "unknown",
+            flush=True,
+        )
+        if current["state"] != "unknown":
+            assert -80 <= float(current["state"]) <= 60
+            assert abs(float(current["state"]) - weather["attributes"]["temperature"]) <= 0.1
+            assert weather["state"] == self.state("condition")["state"]
+        forecasts = {}
+        for kind in ("hourly", "daily"):
+            rows = self.forecasts(kind)
+            instants = [datetime.fromisoformat(r["datetime"]) for r in rows]
+            assert instants == sorted(set(instants))
+            assert len(instants) == diag["data"][kind + "_rows"]
+            assert instants and all(t.tzinfo for t in instants)
+            if kind == "hourly":
+                assert len(rows) >= 24
+                assert all(
+                    after - before == timedelta(hours=1)
+                    for before, after in itertools.pairwise(instants)
+                )
+            else:
+                assert 1 <= len(rows) <= 14
+                assert all(t.astimezone(ZoneInfo("Europe/Berlin")).hour == 0 for t in instants)
+                assert any("temp_max_low" in r and "temp_min_high" in r for r in rows)
+            for row in rows:
+                if row.get("temperature") is not None:
+                    assert -80 <= row["temperature"] <= 60
+                if row.get("precipitation") is not None:
+                    assert row["precipitation"] >= 0
+                if row.get("precipitation_probability") is not None:
+                    assert 0 <= row["precipitation_probability"] <= 100
+            print(kind, len(rows), instants[0], instants[-1], flush=True)
+            forecasts[kind] = rows
+        for period in (1, 3, 6, 12, 24):
+            values = [row.get("precipitation") for row in forecasts["hourly"][:period]]
+            sensor = self.state(f"prec_sum_{period}h")
+            if None in values:
+                assert sensor["state"] == "unknown"
+            else:
+                assert abs(float(sensor["state"]) - sum(values)) < 0.01
+        print("HA forecasts, precipitation windows and diagnostics OK", flush=True)
+        return forecasts
 
     def check_live(self):
         """Check model and observation independently, without a fixed temperature."""
@@ -482,9 +576,13 @@ class Instance:
                 ):
                     card = custom.nth(index)
                     card.get_by_text(name, exact=True).wait_for(state="visible")
-                    expected = f"{float(self.state(field)['state']):.1f}".replace(".", ",")
+                    state = self.state(field)["state"]
                     shown = " ".join(card.aria_snapshot().split())
-                    assert f"{expected} {unit}" in shown, shown
+                    if state == "unknown":
+                        assert "Unbekannt" in shown, shown
+                    else:
+                        expected = f"{float(state):.1f}".replace(".", ",")
+                        assert f"{expected} {unit}" in shown, shown
                 assert custom.count() == 2
                 print(
                     "Two Mushroom cards rendered",
@@ -503,9 +601,10 @@ class Instance:
             browser.close()
 
     def check_options(self, page):
-        """Change the fixture entry through the German frontend and restore it."""
+        """Change the entry through the German frontend and restore it."""
         page.goto(self.base + "/config/integrations/integration/" + DOMAIN)
         expected = set(self.entities.values())
+        charts = self.state("data_source")["state"] in {"html", "kachelmannwetter"}
 
         def loaded():
             return {s["entity_id"] for s in self.call("states")} & expected
@@ -521,23 +620,46 @@ class Instance:
             )
 
         original_title = entry_title()
-        assert len(loaded()) == 141
+        assert loaded() == expected
+        if charts:
+            # Inspect the real web form without submitting a second location.
+            click("Dienst hinzufügen")
+            source = page.get_by_role("radio", name="Kachelmannwetter · Kompakt")
+            source.wait_for(state="visible")
+            assert source.is_checked()
+            click("OK")
+            location = page.get_by_role("textbox", name="URL oder Ortskennung")
+            location.wait_for(state="visible")
+            assert page.get_by_role("textbox", name="Proxy").input_value() == ""
+            # Core 2026.10 renders the switch label as an adjacent paragraph.
+            assert "14-Tage-Trend abrufen" in page.locator("body").aria_snapshot()
+            assert page.get_by_role("switch").is_checked()
+            assert page.get_by_role("checkbox").count() == 3
+            assert page.get_by_role("radio").count() == 5
+            assert page.get_by_role("radio", name="curl_cffi · Chrome-Profil").is_checked()
+            click("Schließen")
+            location.wait_for(state="hidden")
+            print("Web form defaults, proxy field and all five clients OK", flush=True)
+        group = "Weitere Wetterwerte" if charts else "Stationsmessungen"
+        reduced_count = 57 if charts else 97
         for enabled in (False, True):
             title = original_title if enabled else "Umbenannter Testort"
             click("Konfigurieren")
             page.get_by_role("textbox", name="Gerätename").fill(title)
             page.get_by_role("spinbutton").fill("60" if enabled else "90")
-            page.get_by_text("Stationsmessungen", exact=True).click()
+            page.get_by_text(group, exact=True).click()
             click("OK")
             click("Fertigstellen")
-            count = 141 if enabled else 97
+            count = len(expected) if enabled else reduced_count
             until(lambda expected_count=count: len(loaded()) == expected_count, seconds=20)
             assert entry_title() == title
             assert self.state("temperature")["attributes"]["friendly_name"].startswith(title)
-            assert (self.entities["station_temperature"] in loaded()) == enabled
-            print(title, "station group", enabled, count, "original entity IDs", flush=True)
+            if not charts:
+                assert (self.entities["station_temperature"] in loaded()) == enabled
+            print(title, group, enabled, count, "original entity IDs", flush=True)
         assert loaded() == expected
-        assert float(self.state("station_temperature")["state"]) == -2.7
+        if not charts:
+            assert float(self.state("station_temperature")["state"]) == -2.7
 
 
 def write_fixture(path: Path, temperature: float, *, aged: bool = False) -> None:
@@ -569,7 +691,11 @@ def run(
     options: bool = False,
     outage: bool = False,
     minimum: bool = False,
+    kachelmann_live: bool = False,
+    replay: bool = False,
 ) -> None:
+    charts = "kachelmannwetter" if kachelmann_live else "html" if replay else None
+    location = site_id(os.environ["KWS_LOCATION"]) if charts else None
     version = (
         json.loads((ROOT / "hacs.json").read_text())["homeassistant"]
         if minimum
@@ -603,7 +729,11 @@ def run(
             )
         (config / DOMAIN).mkdir()
         path = config / DOMAIN / f"{SITE}.json"
-        if not live:
+        if replay:
+            saved = Path(os.environ["KWS_REAL_DIR"])
+            for src, suffix in (("compact.html", ".html"), ("trend.html", ".trend.html")):
+                copy2(saved / src, config / DOMAIN / f"{location}{suffix}")
+        elif not live and not charts:
             write_fixture(path, -2.5, aged=not real_hour)
         docker(
             "run",
@@ -632,57 +762,90 @@ def run(
             until(lambda: instance.call("config")["state"] == "RUNNING")
             assert instance.call("config")["version"] == version
             instance.entry_id = instance.configure(
-                "10471" if live else SITE,
-                "DWD Leipzig-Holzhausen" if live else "Kachelmannwetter Musterstadt",
+                os.environ["KWS_LOCATION"] if charts else "10471" if live else SITE,
+                "Kachelmannwetter"
+                if charts
+                else "DWD Leipzig-Holzhausen"
+                if live
+                else "Kachelmannwetter Musterstadt",
                 live=live,
+                charts=charts,
             )
             instance.device, instance.entities = asyncio.run(
-                instance.registry(instance.entry_id, 100 if live else 141)
+                instance.registry(
+                    instance.entry_id,
+                    sum(1 for s in SENSORS if html_source(s)) + 3
+                    if charts
+                    else 100
+                    if live
+                    else 141,
+                )
             )
+            if charts:
+                forecasts = instance.check_charts(charts, location)
             if cards:
                 panel = dashboard(
-                    instance.entities["weather"], live=live, mushroom=bool(mushroom_js)
+                    instance.entities,
+                    live=live,
+                    mushroom=bool(mushroom_js),
+                    charts=bool(charts),
                 )
                 (config / "weather-test.yaml").write_text(json.dumps(panel))
                 instance.cards(cards, mushroom=bool(mushroom_js), options=options)
                 if options:
-                    assert asyncio.run(instance.registry(instance.entry_id)) == (
+                    assert asyncio.run(
+                        instance.registry(instance.entry_id, len(instance.entities))
+                    ) == (
                         instance.device,
                         instance.entities,
                     )
             if live:
                 instance.check_live()
-            else:
+            elif not charts:
                 instance.check(-2.5)
             first = instance.state("last_success")["state"]
             print("Initial successful acquisition", first, flush=True)
             instance.call(
                 "services/homeassistant/update_entity",
-                {"entity_id": instance.entities["weather"]},
+                {"entity_id": list(instance.entities.values())},
             )
             assert instance.state("last_success")["state"] == first
             docker("stop", "--timeout", "45", name)
             file = config / ".storage" / f"{DOMAIN}.{instance.entry_id}"
-            if not live and not real_hour:
+            if charts:
+                cache = json.loads(file.read_text())["data"]
+                report = cache["report"]
+                assert report["location"] == location
+                assert len(report["hourly"]) >= len(forecasts["hourly"])
+                assert len(report["daily"]) >= len(forecasts["daily"])
+                assert cache["attempted"] == cache["success"]
+                assert not any(
+                    term in json.dumps(cache).lower()
+                    for term in ("<script", "proxy", "cookie", "https://")
+                )
+            if not charts and not live and not real_hour:
                 # The only simulated state is elapsed time in this stopped test
                 # instance. Keep the shipping code and its 60 minute limit intact.
                 cache = json.loads(file.read_text())
                 stamp = (datetime.now(UTC) - timedelta(minutes=59, seconds=15)).isoformat()
                 cache["data"].update(attempted=stamp, success=stamp)
                 file.write_text(json.dumps(cache))
-            if not live:
+            if not live and not charts:
                 write_fixture(path, 1.5)
             instance.restart_from_stopped()
-            if live:
+            if charts:
+                assert instance.state("last_success")["state"] == first
+                instance.check_charts(charts, location)
+            elif live:
                 assert instance.state("last_success")["state"] == first
                 instance.check_live()
             else:
                 assert float(instance.state("temperature")["state"]) == -2.5
-            if not live or real_hour:
+            if (not live and not charts) or real_hour:
                 print("Restart and restored cache OK. Awaiting automatic cycle.", flush=True)
 
                 def updated_since_restart():
-                    if live:
+                    if live or charts:
                         return instance.state("last_attempt")["state"] != first
                     return instance.state("temperature")["state"] == "1.5"
 
@@ -699,7 +862,19 @@ def run(
                 print("Actual interval (s)", elapsed, flush=True)
                 if real_hour:
                     assert 3600 <= elapsed <= 3660
-                if live:
+                if charts:
+                    instance.check_charts(charts, location)
+                    assert instance.state("temperature")["state"] not in (
+                        "unknown",
+                        "unavailable",
+                    )
+                    if cards:
+                        instance.cards(
+                            cards.with_stem(cards.stem + "-updated"),
+                            mushroom=bool(mushroom_js),
+                            options=False,
+                        )
+                elif live:
                     instance.check_live()
                 else:
                     instance.check(1.5)
@@ -718,10 +893,22 @@ def run(
                 requests_started = logs.count(f"Requesting DWD {product}")
                 print(product, "GETs issued", requests_started, flush=True)
                 assert requests_started == cycles
-            mode = "live DWD" if live else "automatic update"
+            for product in ("compact", "trend"):
+                count = logs.count(f"Requesting Kachelmannwetter {product}")
+                print(product, "GETs issued", count, flush=True)
+                assert count == (1 + int(real_hour) if kachelmann_live else 0)
+            mode = charts or ("live DWD" if live else "automatic update")
             print(f"PASS {mode} and restart, no errors or blocking calls", flush=True)
         except BaseException:
-            print(docker("logs", "--tail", "45", name), flush=True)
+            if not charts:
+                print(docker("logs", "--tail", "45", name), flush=True)
+            else:
+                logs = docker("logs", name)
+                print(
+                    "Weather requests before failure",
+                    logs.count("Requesting Kachelmannwetter"),
+                    flush=True,
+                )
             raise
         finally:
             instance.http.close()
@@ -746,7 +933,9 @@ if __name__ == "__main__":
         "--mushroom-js", type=Path, help="Local Mushroom module for the README card test"
     )
     parser.add_argument(
-        "--options", action="store_true", help="Toggle station sensors in the German UI"
+        "--options",
+        action="store_true",
+        help="Check settings and toggle a sensor group in the German UI",
     )
     parser.add_argument(
         "--outage", action="store_true", help="Also test invalid data, expiry and recovery"
@@ -756,9 +945,28 @@ if __name__ == "__main__":
         action="store_true",
         help="Use the HA Container version declared in hacs.json",
     )
+    parser.add_argument(
+        "--kachelmann-live",
+        action="store_true",
+        help="Fetch the configured compact forecast and trend with the default client",
+    )
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="Use unmodified documents in KWS_REAL_DIR instead of contacting the site",
+    )
     args = parser.parse_args()
+    if args.kachelmann_live or args.replay:
+        if sum((args.kachelmann_live, args.replay, args.live)) > 1 or args.outage:
+            parser.error("Choose one weather source and omit fixture-specific options")
+        if not os.environ.get("KWS_LOCATION") or (
+            args.replay and not os.environ.get("KWS_REAL_DIR")
+        ):
+            parser.error("Set KWS_LOCATION and, for offline replay, KWS_REAL_DIR")
     if (args.options or args.mushroom_js) and (not args.cards or args.live):
-        parser.error("--options and --mushroom-js require --cards and local test data")
+        parser.error(
+            "--options and --mushroom-js require --cards and are unavailable with --dwd-live"
+        )
     if args.outage and (args.live or args.real_hour):
         parser.error("--outage requires the short local test with simulated cache ages")
     run(**vars(args))

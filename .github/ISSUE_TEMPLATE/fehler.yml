@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Dieses Issue ist öffentlich.** Verwende Beispieldaten. Entferne Namen, private Adressen, Koordinaten und Zugangsdaten. Bitte keine vollständigen Protokolle, Diagnosearchive oder Backups hochladen.
+        **Dieses Issue ist öffentlich.** Verwende Beispieldaten. Entferne Namen, private Adressen, Koordinaten, Orts-URLs, Proxy-Adressen und Zugangsdaten. Bitte keine vollständigen Protokolle, Diagnosearchive oder Backups hochladen.
 
         [Sicherheitsprobleme vertraulich melden](https://github.com/sibbl/ha-kachelmannwetter-scraper/security/advisories/new)
   - type: input
@@ -21,6 +21,8 @@ body:
       options:
         - DWD Open Data
         - Lokale JSON-Datei
+        - Gespeichertes HTML
+        - Kachelmannwetter Kompakt und Trend
         - Keine Quelle ausgewählt
     validations:
       required: true

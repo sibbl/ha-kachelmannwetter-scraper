@@ -6,7 +6,7 @@ No weather observations are substituted for model values or vice versa.
 
 import csv
 from dataclasses import replace
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from io import BytesIO, StringIO
 from math import cos, exp, tau
 from xml.etree import ElementTree as ET
@@ -19,6 +19,7 @@ from astral.moon import phase
 from astral.sun import dawn, dusk, noon, sunrise, sunset
 
 from ..fields import CURRENT_FIELDS, HOURLY, STATION
+from ..forecast import apparent_temperature
 from ..models import Report, Values
 from . import ProviderError
 from .parser import normalized, number, timestamp
@@ -217,12 +218,8 @@ def _derive(row: Values, is_day: bool) -> None:
             100.0, round(100 * exp(17.62 * (td / (243.12 + td) - t / (243.12 + t))), 2)
         )
         row["humidity"] = humidity
-        if "wind_speed" in row:
-            # Steadman apparent temperature in the shade. Wind at 10 m in m/s.
-            vapor_pressure = humidity / 100 * 6.105 * exp(17.27 * t / (237.7 + t))
-            row["apparent_temperature"] = round(
-                t + 0.33 * vapor_pressure - 0.7 * number(row["wind_speed"]) - 4, 2
-            )
+        if (apparent := apparent_temperature(row)) is not None:
+            row["apparent_temperature"] = apparent
 
 
 def _unpack(data: bytes) -> ET.Element:
@@ -314,21 +311,3 @@ def parse_dwd(
     ) as err:
         raise ProviderError("invalid_data") from err
     return with_observations(report, observations) if observations is not None else report
-
-
-def keep_today(report: Report, previous: Report) -> Report:
-    """Keep earlier model hours of this local day when the next run starts.
-
-    Never patch gaps inside a new run, or fill its future from a prior run.
-    Every retained record carries its original model issue time.
-    """
-    tz = ZoneInfo(report.timezone)
-    today = report.valid_at.astimezone(tz).date()
-    midnight = datetime.combine(today, time.min, tz).astimezone(UTC)
-    first = min(report.hourly)
-    earlier = {
-        t: row
-        for t, row in previous.hourly.items()
-        if midnight <= t < first and t <= report.valid_at
-    }
-    return replace(report, hourly=earlier | report.hourly) if earlier else report

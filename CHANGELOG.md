@@ -1,5 +1,15 @@
 # Änderungsprotokoll
 
+## 0.2.0 · 1. Januar 2027
+
+### Kompaktvorhersage, Trend und Proxy
+
+- Kachelmannwetter als eigene Datenquelle mit Orts-URL oder Ortskennung. Stündliche Modellwerte und optionaler 14-Tage-Trend mit Bandbreiten.
+- `curl_cffi` im dynamischen Chrome-Profil als Standard. Alternativ `aiohttp` oder lokales Playwright mit Chromium oder Google Chrome. Optionaler fester HTTP(S)-Proxy für beide Online-Quellen.
+- Lokaler Import gespeicherter Diagramme. Der Parser wertet statische Daten in Skriptblöcken aus, trennt fehlende Werte von echten Nullwerten und ignoriert auskommentierte Reihen.
+- Eigene Sensorgruppen und Diagnosen für die neuen Quellen. Ein gemeinsamer Cache versorgt bis zu 62 Entitäten je Kachelmannwetter-Standort. Bestehende DWD- und JSON-Einträge behalten ihre Kennungen.
+- Private Wiedergabetests für Originalantworten, Containerprüfungen und aktualisierte Vergleichsmatrix.
+
 ## 0.1.1 · 31. Dezember 2026
 
 Erste öffentliche Version. Die Wetterberechnung ist gegenüber 0.1.0 unverändert.
@@ -24,6 +34,6 @@ Erster lokaler Teststand für Home Assistant ab 2026.10.4.
 
 ### Grenzen
 
-- Für einen kostenlosen regelmäßigen Direktabruf bei Kachelmannwetter liegt kein bestätigter Zugang vor. Es erfolgen keine Abrufe beim Zielanbieter.
+- Version 0.1.0 unterstützte DWD und lokale JSON-Dateien. Der Web-Client kam mit 0.2.0 hinzu.
 - Der DWD-Modus liefert Modellvorhersagen für rund zehn Tage und nur die vom gewählten Stationsprodukt unterstützten Felder. Für die vollständige 14-Tage-Funktion sind geeignete lokale Daten erforderlich.
 - Die Installation erfolgt als benutzerdefiniertes Repository. Eine Aufnahme in einen öffentlichen Katalog wurde nicht beantragt.

@@ -35,3 +35,11 @@ home-assistant*.log*
 *.tar.gz
 *.sqlite*
 *diagnostics*.json
+# Saved pages may contain a private location, account metadata and cookies.
+*.html
+*.htm
+*.mhtml
+*.mht
+*.html.gz
+playwright-report/
+test-results/

@@ -7,7 +7,7 @@ import pytest
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import translation
 
-from custom_components.kachelmannwetter_scraper.catalog import SENSORS, dwd_source
+from custom_components.kachelmannwetter_scraper.catalog import SENSORS, dwd_source, html_source
 from custom_components.kachelmannwetter_scraper.fields import (
     CONDITIONS,
     CURRENT_FIELDS,
@@ -40,13 +40,19 @@ def test_translation_keys_are_complete_and_unique():
     sensors = {s.key for s in SENSORS}
     assert len(sensors) == len(SENSORS) == 138
     assert sum(dwd_source(s) is not None for s in SENSORS) == 97
+    assert sum(html_source(s) is not None for s in SENSORS) == 59
     for language in ("de", "en"):
         data = json.loads((COMPONENT / f"translations/{language}.json").read_text())
         assert _strings(data).keys() == _strings(english).keys()
         assert set(data["entity"]["sensor"]) == sensors
         assert set(data["entity"]["binary_sensor"]) == {"is_day", "stale"}
         assert set(data["selector"]["groups"]["options"]) == set(ALL_GROUPS)
-        assert set(data["selector"]["source"]["options"]) == {"local", "dwd"}
+        assert set(data["selector"]["source"]["options"]) == {
+            "local",
+            "dwd",
+            "html",
+            "kachelmannwetter",
+        }
         assert len({d["name"] for d in data["entity"]["sensor"].values()}) == len(sensors)
     from homeassistant.components import weather
 
@@ -94,7 +100,7 @@ def test_all_reference_rows_have_a_defined_outcome():
     rows = [
         line.split("|")
         for line in reference.splitlines()
-        if line.startswith("| `") and line.count("|") == 8
+        if line.startswith("| `") and line.count("|") == 9
     ]
     assert len(rows) == len({row[1] for row in rows}) == 95
     mapped = {row[6].strip(" `") for row in rows}
@@ -103,8 +109,12 @@ def test_all_reference_rows_have_a_defined_outcome():
     supported = {s.key for s in SENSORS if dwd_source(s)} | {"weather", "is_day"}
     assert len(mapped & supported) == 58
     assert {
-        row[6].strip(" `") for row in rows if row[7].strip() != "\N{EN DASH}"
+        row[6].strip(" `") for row in rows if row[8].strip() != "\N{EN DASH}"
     } == mapped & supported
+    html = {s.key for s in SENSORS if html_source(s)} | {"weather", "is_day"}
+    assert {
+        row[6].strip(" `") for row in rows if row[7].strip() != "\N{EN DASH}"
+    } == mapped & html
 
 
 def _all_values(fields):

@@ -3,19 +3,19 @@
     "step": {
       "user": {
         "title": "Choose a data source",
-        "description": "Independent project without access to Kachelmannwetter. Choose a local JSON file or DWD Open Data. Use at your own risk. Weather data may be missing or wrong. Follow official warnings when safety is at stake.",
+        "description": "Choose the source for this location. Kachelmannwetter provides model forecasts. DWD also offers station observations. Local files are read offline.",
         "data": {
           "source": "Source"
         }
       },
       "location": {
         "title": "Configure location",
-        "description": "Place a current JSON file in `{directory}`. Only use data you have permission to use. Select the filename without `.json`. This source makes no online weather requests.",
+        "description": "Place a current JSON file in `{directory}`. Select the filename without `.json`. This source makes no online weather requests.",
         "data": {
           "location": "File ID",
-          "name": "Display name",
-          "interval": "Update interval in minutes",
-          "groups": "Sensor groups"
+          "name": "Local location name",
+          "interval": "Read file again after (minutes)",
+          "groups": "Local sensor groups"
         }
       },
       "station": {
@@ -25,19 +25,56 @@
           "location": "Weather station",
           "name": "Location name",
           "interval": "Interval in minutes",
-          "groups": "Sensor groups to display"
+          "groups": "Sensor groups to display",
+          "proxy": "HTTP(S) proxy without credentials (optional)"
+        },
+        "data_description": {
+          "proxy": "Leave empty to connect directly. For a trusted proxy, enter the HTTP or HTTPS scheme, host and port."
+        }
+      },
+      "html": {
+        "title": "Saved compact forecast",
+        "description": "Save the compact forecast as `location.html` in `{directory}`. The optional trend file is `location.trend.html`. Use the chart response or the fully rendered page with embedded data. No scripts will run.",
+        "data": {
+          "location": "Location ID or compact URL",
+          "name": "Saved forecast name",
+          "interval": "Read files again after (minutes)",
+          "groups": "Saved forecast sensors"
+        }
+      },
+      "web": {
+        "title": "Set up Kachelmannwetter",
+        "description": "Paste a location URL or ID. After saving, Home Assistant loads the compact forecast and optionally the 14-day trend. The provider receives the location ID and network metadata. Days use Europe/Berlin time.",
+        "data": {
+          "location": "Compact 1×1 URL or location ID",
+          "name": "Display name",
+          "interval": "Update interval in minutes",
+          "groups": "Sensor groups",
+          "proxy": "Kachelmannwetter proxy (optional)",
+          "engine": "Page loader",
+          "trend": "Fetch the 14-day trend"
+        },
+        "data_description": {
+          "proxy": "Optional HTTP(S) proxy with port and no credentials. Leave blank for a direct connection.",
+          "engine": "curl_cffi and aiohttp run without a browser. Playwright requires a locally installed Python package, a browser and a graphical session. Automatic mode opens Chrome only for a JavaScript interstitial.",
+          "trend": "One additional request per update. Without the trend, daily values are based on complete hourly series."
         }
       }
     },
     "error": {
       "invalid_settings": "Choose 60 to 1440 whole minutes and a name up to 80 characters.",
-      "invalid_location": "Unknown location ID or local file.",
-      "invalid_data": "Invalid or incomplete weather data, or mismatched location.",
+      "invalid_location": "Check the location ID, filename or full HTTPS URL of a German compact 1×1 forecast.",
+      "invalid_data": "The source data is incomplete, invalid or unknown. HTML must contain the chart data.",
       "cannot_connect": "Could not read the data source.",
       "expired": "The snapshot has expired. Update the source.",
       "forbidden": "The provider denied access.",
       "rate_limited": "The provider is rate limiting requests. Try again later.",
-      "http_error": "The weather service returned an HTTP error."
+      "http_error": "The weather service returned an HTTP error.",
+      "invalid_proxy": "Enter an HTTP or HTTPS address with a port and no login, path or query parameters.",
+      "proxy_error": "The proxy could not be reached or refused the request. No direct fallback was attempted.",
+      "browser_unavailable": "Playwright or the selected browser is unavailable in this HA environment.",
+      "browser_required": "The site requires JavaScript.",
+      "client_unavailable": "The HTTP client is unavailable."
     },
     "abort": {
       "already_configured": "This location is already configured for this source."
@@ -50,19 +87,31 @@
         "data": {
           "name": "Device name",
           "interval": "Minutes between updates",
-          "groups": "Enabled sensor groups"
+          "groups": "Enabled sensor groups",
+          "proxy": "Proxy address (optional)",
+          "engine": "Forecast client",
+          "trend": "Include the 14-day trend"
+        },
+        "data_description": {
+          "proxy": "Use an HTTP(S) address with a port and no credentials. Clear the field to remove the proxy.",
+          "engine": "The new client takes effect on the next update. Playwright needs a local browser environment.",
+          "trend": "When enabled, Home Assistant loads a second chart on each update."
         }
       }
     },
     "error": {
-      "invalid_settings": "Use up to 80 characters for the display name and a whole number of minutes from 60 to 1440."
+      "invalid_settings": "Use up to 80 characters for the display name and a whole number of minutes from 60 to 1440.",
+      "invalid_proxy": "Check the scheme and port. Remove any path, query parameters or credentials from the proxy address.",
+      "browser_unavailable": "Playwright is unavailable. Select an installed client."
     }
   },
   "selector": {
     "source": {
       "options": {
         "local": "Local JSON file without network access",
-        "dwd": "DWD Open Data over the internet"
+        "dwd": "DWD Open Data over the internet",
+        "html": "Saved HTML charts",
+        "kachelmannwetter": "Kachelmannwetter · Compact 1×1 and trend"
       }
     },
     "groups": {
@@ -72,6 +121,15 @@
         "forecast": "Forecasts and totals",
         "station": "Station observations",
         "astronomy": "Sun and moon"
+      }
+    },
+    "engine": {
+      "options": {
+        "aiohttp": "aiohttp · browser-free",
+        "playwright": "Playwright · Chromium",
+        "playwright_chrome": "Playwright · Google Chrome",
+        "curl_cffi": "curl_cffi · Chrome profile without a browser",
+        "auto": "curl_cffi · Playwright with Chrome when needed"
       }
     }
   },
@@ -575,7 +633,12 @@
           "invalid_data": "Invalid data",
           "http_error": "HTTP error",
           "rate_limited": "Rate limited",
-          "cannot_connect": "Unreachable"
+          "cannot_connect": "Unreachable",
+          "invalid_proxy": "Invalid proxy",
+          "proxy_error": "Proxy error",
+          "browser_unavailable": "Browser unavailable",
+          "browser_required": "JavaScript required",
+          "client_unavailable": "HTTP client unavailable"
         }
       },
       "consecutive_errors": {
@@ -585,7 +648,9 @@
         "name": "Data source",
         "state": {
           "local": "Local file",
-          "dwd": "DWD Open Data"
+          "dwd": "DWD Open Data",
+          "html": "Saved HTML",
+          "kachelmannwetter": "Kachelmannwetter"
         }
       },
       "forecast_hours": {

@@ -86,6 +86,11 @@ def restore(raw: dict[str, Any], location: str, now: datetime) -> Snapshot:
                 "rate_limited",
                 "forbidden",
                 "http_error",
+                "invalid_proxy",
+                "proxy_error",
+                "browser_unavailable",
+                "browser_required",
+                "client_unavailable",
                 "expired",
             }
         ):

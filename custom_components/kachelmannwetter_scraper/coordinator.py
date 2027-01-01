@@ -6,46 +6,92 @@ from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from aiohttp import DummyCookieJar
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import (
+    async_create_clientsession,
+    async_get_clientsession,
+)
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .cache import Snapshot, restore, storage
 from .const import (
+    CONF_ENGINE,
     CONF_GROUPS,
     CONF_INTERVAL,
     CONF_LOCATION,
+    CONF_PROXY,
     CONF_SOURCE,
+    CONF_TREND,
+    DEFAULT_ENGINE,
     DEFAULT_GROUPS,
     DOMAIN,
     DWD,
+    HTML,
     LOCAL,
     MAX_INTERVAL,
     MIN_INTERVAL,
+    WEB,
 )
 from .fields import EVENTS
-from .forecast import DAY, HOUR, ForecastView, build_view, condition_for
+from .forecast import DAY, HOUR, ForecastView, build_view, condition_for, keep_today
 from .models import Report, Values, label
 from .provider import Provider, ProviderError
+from .provider.access import SiteAccess
+from .provider.browser import PlaywrightPageLoader
 from .provider.client import DwdProvider
-from .provider.dwd import keep_today, model_current
+from .provider.compact import current_fields
+from .provider.dwd import model_current
 from .provider.local import LocalProvider
 from .provider.parser import timestamp
+from .provider.transport import AiohttpPageLoader, CurlPageLoader, PageLoader
+from .provider.website import SavedPageProvider, WebsiteProvider
 
 _LOGGER = logging.getLogger(__name__)
 type WeatherEntry = ConfigEntry[WeatherCoordinator]
 
 
 @callback
-def provider_for(hass: HomeAssistant, source: str, location: str, station: bool) -> Provider:
+def provider_for(
+    hass: HomeAssistant,
+    source: str,
+    location: str,
+    station: bool,
+    *,
+    proxy: str | None = None,
+    engine: str = DEFAULT_ENGINE,
+    trend: bool = True,
+) -> Provider:
     if source == LOCAL:
         return LocalProvider(Path(hass.config.path(DOMAIN)), location)
+    if source == HTML:
+        return SavedPageProvider(Path(hass.config.path(DOMAIN)), location)
     if source == DWD:
-        return DwdProvider(async_get_clientsession(hass), location, station)
+        return DwdProvider(async_get_clientsession(hass), location, station, proxy)
+    if source == WEB:
+        loader: PageLoader
+        fallback = None
+        if engine in {DEFAULT_ENGINE, "auto"}:
+            loader = CurlPageLoader(proxy)
+            if engine == "auto":
+                fallback = PlaywrightPageLoader(proxy, "chrome")
+        elif engine == "aiohttp":
+            # HA owns the connector and detaches this private session on
+            # unload. Never send cookies from other integrations to the site.
+            session = async_create_clientsession(hass, cookie_jar=DummyCookieJar())
+            loader = AiohttpPageLoader(session, proxy)
+        elif engine in {"playwright", "playwright_chrome"}:
+            loader = PlaywrightPageLoader(
+                proxy, "chrome" if engine == "playwright_chrome" else None
+            )
+        else:
+            raise ProviderError("invalid_settings")
+        access = hass.data.setdefault(f"{DOMAIN}_access", SiteAccess())
+        return WebsiteProvider(location, loader, access, trend, fallback)
     raise ProviderError("invalid_location")
 
 
@@ -83,8 +129,16 @@ async def acquire(
         )
     ):
         raise ProviderError("expired")
-    if isinstance(provider, DwdProvider) and previous:
-        report = keep_today(report, previous)
+    if (
+        isinstance(provider, (DwdProvider, WebsiteProvider, SavedPageProvider))
+        and previous
+        and now - previous.valid_at < expiry(interval)
+    ):
+        report = keep_today(
+            report,
+            previous,
+            preserve_trend=isinstance(provider, WebsiteProvider) and provider.trend,
+        )
     return Snapshot(report, now, now)
 
 
@@ -102,7 +156,13 @@ class WeatherCoordinator(DataUpdateCoordinator[Snapshot]):
             )
         )
         self.provider = provider_for(
-            hass, self.source, self.location, "station" in self.groups
+            hass,
+            self.source,
+            self.location,
+            "station" in self.groups,
+            proxy=entry.options.get(CONF_PROXY),
+            engine=entry.options.get(CONF_ENGINE, DEFAULT_ENGINE),
+            trend=entry.options.get(CONF_TREND, True),
         )
         self.store = storage(hass, entry.entry_id)
         self.data = Snapshot()
@@ -167,11 +227,12 @@ class WeatherCoordinator(DataUpdateCoordinator[Snapshot]):
         if not report or not self.view:
             return
 
-        if self.source == DWD:
+        if self.source in {DWD, WEB, HTML}:
             # A longer polling interval must not freeze the hourly model. The
             # cache age and the station's observation time never move with it.
             hour = now.replace(minute=0, second=0, microsecond=0)
-            self.conditions = model_current(report.hourly.get(hour, {}))
+            project = model_current if self.source == DWD else current_fields
+            self.conditions = project(report.hourly.get(hour, {}))
             self.projected_at = hour
 
         tz = ZoneInfo(report.timezone)
@@ -264,6 +325,12 @@ class WeatherCoordinator(DataUpdateCoordinator[Snapshot]):
         now = dt_util.utcnow()
         result = self.data
         due = result.due(self.interval)
+        # A denial is not a transient connection failure. Never retry
+        # through a changed browser or proxy, including after HA restarts.
+        if self.source == WEB and result.error == "forbidden":
+            self.update_interval = None
+            self._project(result.report, now)
+            return result
         if due is None or now >= due:
             self._idle.clear()
             try:
@@ -275,8 +342,10 @@ class WeatherCoordinator(DataUpdateCoordinator[Snapshot]):
         # Manual refreshes and reloads must not postpone the original deadline.
         # HA may round its monotonic timer down by a fraction of a second.
         deadline = result.due(self.interval) or now + self.interval
-        self.update_interval = max(
-            timedelta(seconds=1), min(timedelta(days=1), deadline - dt_util.utcnow())
+        self.update_interval = (
+            None
+            if self.source == WEB and result.error == "forbidden"
+            else max(timedelta(seconds=1), min(timedelta(days=1), deadline - dt_util.utcnow()))
         )
         self._project(result.report, dt_util.utcnow())
         return result

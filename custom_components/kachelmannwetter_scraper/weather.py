@@ -16,12 +16,13 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DWD
+from .const import DWD, HTML, WEB
 from .coordinator import WeatherCoordinator, WeatherEntry
 from .entity import WeatherBase
 from .fields import BOUNDS, DAILY_EXTRAS, HOURLY_EXTRAS
 from .forecast import has_forecast
 from .models import Values, label, numeric
+from .provider.compact import DERIVED
 from .provider.dwd import DERIVED_FIELDS
 
 PARALLEL_UPDATES = 0
@@ -174,6 +175,15 @@ class ForecastWeather(WeatherBase, SingleCoordinatorWeatherEntity[WeatherCoordin
             attrs["model_run"] = report.run.isoformat()
         if self.coordinator.source == DWD:
             attrs["calculated_fields"] = sorted(DERIVED_FIELDS.intersection(self.current))
+        elif self.coordinator.source in {WEB, HTML}:
+            fields = set(DERIVED.intersection(self.current))
+            if self.condition:
+                fields.add("condition")
+            attrs["calculated_fields"] = sorted(fields)
+            if self.coordinator.projected_at is not None:
+                row = report.hourly.get(self.coordinator.projected_at, {})
+                if run := label(row, "model_run"):
+                    attrs["model_run"] = run
         elif "condition" not in self.current and self.condition:
             attrs["calculated_fields"] = ["condition"]
         return attrs

@@ -1,34 +1,25 @@
 # Quellenprüfung und Berechnungen
 
-Prüfstand 31. Dezember 2026. Diese Dokumentation trennt den Zielanbieter Kachelmannwetter von den tatsächlich verwendbaren Quellen.
+Prüfstand 31. Dezember 2026.
 
 ## Kachelmannwetter und Meteologix
 
-**Ergebnis der Zugangsprüfung** · Für einen dauerhaft kostenlosen, erlaubten automatisierten Wetterabruf wurde kein belastbarer Zugang gefunden. Es gibt keinen produktiven Kachelmannwetter-HTTP-Client. Die Integration liest lokale JSON-Daten oder nach expliziter Auswahl DWD Open Data.
+Die Integration liest die Diagramme der deutschen Vorhersageseite. [§ 2 Abs. 2 der Nutzungsbedingungen](https://kachelmannwetter.com/de/site/nutzungsbedingungen) untersagt automatisierte Zugriffe mit Software, Skripten und Robots. Die [robots.txt](https://kachelmannwetter.com/robots.txt) führt für `User-agent: *` unter anderem `/ajax_pub` und `/*/ajax_pub` als ausgeschlossen. Die beiden vom Browser nachgeladenen Diagramme liegen unter `/de/ajax_pub/`. Die Integration ruft die Robots-Datei im Betrieb nicht ab.
 
-| Geprüfter Zugang | Befund | Konsequenz für die Integration |
-|---|---|---|
-| [robots.txt](https://kachelmannwetter.com/robots.txt) | Beim Abruf erreichbar. Für `User-agent: *` stehen dort `/images/overlay`, `/images/scale`, `/ajax`, `/ajax_pub`, `/*/ajax`, `/*/ajax_pub`, `/api`, `/widget` und `/widget/*` unter `Disallow`. | Die Integration ruft diese Pfade nicht auf. Auch sprachspezifische AJAX-Pfade sind betroffen. |
-| [Deutsche Startseite](https://kachelmannwetter.com/de) | Die Entwicklungsumgebung erhielt HTTP 403. | Kein verifizierter HTML-Zugang. Die Sperre wurde respektiert. |
-| [API-Nutzungsbedingungen](https://accounts.meteologix.com/static/api-nutzungsbedingungen) und [Produktübersicht](https://accounts.meteologix.com/products/overview) | Beide Seiten antworteten hier mit HTTP 403. Der vollständige Wortlaut und etwaige aktuelle kostenfreie Angebote ließen sich nicht bestätigen. | Keine Annahme einer Erlaubnis für regelmäßige Abrufe. Kein Abonnement abgeschlossen, kein Schlüssel benutzt. |
-| [Robots des API-Hosts](https://api.kachelmannwetter.com/robots.txt) | HTTP 401. Die untersuchte [Referenz](referenz.md) setzt für ihre JSON-Anfragen einen Schlüssel voraus. | Keine Versuche an geschützten API-Endpunkten. |
+| Ansicht | Befund bei der Prüfung |
+|---|---|
+| Kompakt 1×1 | Die zunächst geladene Seite kann nur eine HTML-Hülle oder JavaScript-Zwischenseite enthalten. Im geladenen Diagramm stehen statische JavaScript-Arrays mit Temperatur, Taupunkt, Wind, Luftdruck, Feuchte, Niederschlag, Schnee, Sonne, Wolkenschichten, Symbolen und Modelllauf. |
+| Stündliche Werte | Die Zeitstempel im Kompaktdiagramm liefern eine stündliche UTC-Achse. Eine weitere Anfrage pro Stunde der Vorhersage ist nicht nötig. Die Zahl der verfügbaren Stunden hängt vom Modelllauf ab. |
+| 14-Tage-Trend | Separates Diagramm mit Tageswerten und Bandbreiten für Minimum, Maximum, Niederschlag, Sonne und Windböen. Nicht jeder Tag hat zentrale Temperaturwerte. |
+| Ortsübersicht | Die Übersichtsseite kennzeichnete die Temperatur als berechnet und zeigte nur ganze Grad. Die Detailabfrage lieferte HTTP 403. Die Integration verwendet diese Angaben weder als Messung noch zum Ergänzen fehlender Modellstunden. |
+| Stationswerte | Die Diagramme enthalten keine Messungen mit überprüfbarem Stationsbezug und Messzeit. Die Prüfung der Messwertseite endete bei HTTP 403 für eine nachgeladene Ressource. Der DWD-Modus bietet einen eigenen Stationsbericht. |
+| Meteologix-API | Die [Referenz](referenz.md) benötigt einen API-Schlüssel. Diese Integration verwendet keine Meteologix-API. |
 
-Die Robots-Regeln beschreiben den Zugriff durch automatisierte Clients. Aus einer dort fehlenden Sperre folgt keine Lizenz zur wiederholten Abfrage oder Weiterverwendung. Die HTTP-Statuscodes beschreiben die konkrete Prüfumgebung. Ob der Anbieter anderen Nutzern Zugang gewährt, bleibt offen.
-
-### Was bei den gewünschten Ansichten tatsächlich überprüfbar war
-
-| Ansicht beim Zielanbieter | Gesuchte Daten | Stand |
-|---|---|---|
-| Kompaktvorhersage | Tagesextreme, Niederschlag, Wind, Symbole, Modelllauf | Kein zulässiges und auswertbares Ortsdokument verifiziert. |
-| Stundenansicht | Zeitachse mit Ortszeit, stündliche Summen, Wahrscheinlichkeiten | Keine zugängliche strukturierte Stundenserie aus diesem Angebot bestätigt. |
-| 14-Tage-Trend | Spannweiten für Temperatur, Böen, Niederschlag und Sonne | Keine für automatische Abrufe freigegebene kostenlose Quelle verifiziert. |
-| Stationsmesswerte | Messstation, Zeitstempel, Messhöhen und Bezugszeiträume | Bekannte Verweise nutzen unter anderem gesperrte AJAX-Pfade. Keine Daten von dort eingelesen. |
-
-Für diese Ansichten gab es **keinen erfolgreichen Live-Vergleich**, keine ausgelesenen Seiteninhalte und keine mitgelieferten Kachelmannwetter-Wetterdaten. Der HTML-Fehlertest prüft, dass geänderte Seiten oder Zugriffshinweise nicht als valide Wetterdaten akzeptiert werden. Er beweist keinen funktionierenden Kachelmannwetter-HTML-Parser. Eine Orts-URL wäre derzeit keine verwertbare Eingabe. Die Oberfläche verwendet deshalb Ortskennungen und für DWD die lokale Stationssuche.
+Der [technische Überblick](html.md) beschreibt die Reihen, Zeitbezüge, Abrufvarianten und Grenzen. Der [Testbericht](testbericht.md) unterscheidet den Live-Abruf von der lokalen Wiedergabe gespeicherter Antworten.
 
 ### Vorhandene freie Software
 
-Im anfangs leeren Workspace gab es keinen vorhandenen Scraper. Untersucht wurden das [Referenzprojekt](https://github.com/globus243/kachelmannwetter-ha) und die öffentlich beschriebenen Zugänge folgender Projekte.
+Untersucht wurden das [Referenzprojekt](https://github.com/globus243/kachelmannwetter-ha) und die öffentlich beschriebenen Zugänge folgender Projekte.
 
 | Projekt | Was die Projektdokumentation zum Zugang sagt |
 |---|---|
@@ -38,9 +29,9 @@ Im anfangs leeren Workspace gab es keinen vorhandenen Scraper. Untersucht wurden
 | [styler2go/kmw-sdk](https://github.com/styler2go/kmw-sdk) | Eigenes Abonnement und Schlüssel. |
 | [wneessen/go-meteologix](https://github.com/wneessen/go-meteologix) | Zugangsdaten des Meteologix-Kontos erforderlich. |
 | [knrdl/kachelmannwetter-sonnenstunden-prometheus](https://github.com/knrdl/kachelmannwetter-sonnenstunden-prometheus) | Verweist auf einen inzwischen durch Robots ausgeschlossenen AJAX-Pfad. |
-| [slayerofmadness/kachelmannwetter-hacs](https://github.com/slayerofmadness/kachelmannwetter-hacs) | Behauptet eine kostenlose Registrierung für einen Schlüssel. Eine entsprechende aktuelle Freigabe durch den Anbieter konnte nicht geprüft werden. |
+| [slayerofmadness/kachelmannwetter-hacs](https://github.com/slayerofmadness/kachelmannwetter-hacs) | Beschreibt die Registrierung für einen Schlüssel. Der aktuelle Tarif wurde nicht verifiziert. |
 
-Eine frei lizenzierte Bibliothek erteilt keine eigenen Nutzungsrechte an den Wetterdaten. Für die spätere Anbindung einer belegbar freigegebenen Quelle ist die [Provider-Schnittstelle](datenformat.md#einen-weiteren-provider-anbinden) vorbereitet.
+Die Integration besitzt eine eigene [Schicht für den Datenabruf](html.md#den-client-austauschen). Die aufgelisteten Projekte sind keine Laufzeitabhängigkeiten.
 
 ## DWD Open Data
 
@@ -94,6 +85,6 @@ MOSMIX_L kennt auch `wwPd` und `Rd10`. Im geprüften Lauf endeten diese 24-Stund
 - **Sonnenereignisse und Dämmerungen** berechnet Astral mit den Standortkoordinaten der MOSMIX-Datei. Mangels astronomischer Nacht können einzelne Dämmerungen ausfallen. Die Tageslänge ist der Abstand zwischen Aufgang und Untergang. Die ungefähre Mondphase stammt von `astral.moon.phase` auf einer Skala von 0 bis 28. Mit `p = Phase / 28` ergibt sich der beleuchtete Anteil näherungsweise aus `50 × (1 − cos(2πp))` Prozent. Exakte Mondaufgangs-, Untergangs-, Neu- und Vollmondtermine erfordern eigene Daten.
 - **Tagesextreme der Temperatur** stammen aus allen stündlichen Momentanwerten ab Ortsmitternacht bis ausschließlich zur nächsten Ortsmitternacht. Bei Niederschlag, Sonnenscheindauer und Stundenböen zählen die am jeweiligen Zeitstempel endenden Perioden einschließlich der nächsten Mitternacht. Ein DWD-Tagessymbol steht für die Wetterlage um 12 Uhr Ortszeit. Eine tägliche Niederschlagswahrscheinlichkeit lässt sich aus unverbundenen Stundenwahrscheinlichkeiten nicht zuverlässig ermitteln und wird deshalb nicht abgeleitet.
 - **Rollierende Summen** nutzen die nächsten 1, 3, 6, 12 oder 24 Stundenabschlüsse auf der UTC-Zeitachse. Die 24-Stunden-Summe und ein lokaler Kalendertag können verschieden sein. Vollständig angelieferte Tagesfelder haben Vorrang. Pro Tag und Feld müssen bei einer Berechnung alle nötigen Stunden vorliegen.
-- **Trend** bezieht sich auf heute und die folgenden 13 Kalendertage. Die Niederschlagssumme benötigt 14 Tagesmengen, die Anzahl heißer Tage 14 Tagesmaxima. Ein heißer Tag hat mindestens 30 °C. MOSMIX_L liefert dafür keine ausreichende Dauer.
+- **Trend** umfasst höchstens 14 Kalendertage ab heute. Fehlt für heute eine Wetterprognose, kann der Zeitraum stattdessen morgen beginnen. Die Niederschlagssumme benötigt 14 Tagesmengen, die Anzahl heißer Tage 14 Tagesmaxima. Ein heißer Tag hat mindestens 30 °C. MOSMIX_L liefert dafür keine ausreichende Dauer.
 
 Weitere Einschränkungen, geprüfte Werte und Herkunft der Testdaten stehen im [Testbericht](testbericht.md).

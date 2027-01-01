@@ -136,6 +136,9 @@ BOUNDS = {
 }
 CURRENT_FIELDS = CURRENT | EXTENDED | {"is_day": None}
 HOURLY_EXTRAS = {
+    "rain_amount": PRECIP,
+    "prec_prob_1mm": PERCENT,
+    "prec_prob_10mm": PERCENT,
     **dict.fromkeys(("prec_6h", "prec_12h", "prec_24h", "prec_total"), PRECIP),
     **dict.fromkeys(("snow_amount_6h", "snow_amount_12h", "snow_amount_24h"), PRECIP),
     **dict.fromkeys(
@@ -164,6 +167,7 @@ DAILY = (
     | ASTRONOMY
     | DAILY_EXTRAS
     | {
+        "model_run": TIMESTAMP,
         "risks": None,
         "prec_prob_10mm": PERCENT,
     }

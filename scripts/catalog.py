@@ -1,9 +1,9 @@
-"""Generate the README entity tables and the DWD column of the reference matrix."""
+"""Generate the README entity tables and the source columns of the reference matrix."""
 
 import json
 from pathlib import Path
 
-from custom_components.kachelmannwetter_scraper.catalog import SENSORS, dwd_source
+from custom_components.kachelmannwetter_scraper.catalog import SENSORS, dwd_source, html_source
 from custom_components.kachelmannwetter_scraper.const import DOMAIN
 from custom_components.kachelmannwetter_scraper.fields import TIMESTAMP
 
@@ -19,6 +19,9 @@ GROUP_NAMES = {
 }
 SOURCES = {
     "model": "MOSMIX",
+    "compact": "Kompakt",
+    "trend": "Trend",
+    "daily": "Trend / Kompakt",
     "station": "POI",
     "calculated": "Berechnet",
     "diagnostic": "Diagnose",
@@ -42,21 +45,24 @@ def tables() -> str:
     for group, display in GROUP_NAMES.items():
         specs = [s for s in SENSORS if s.group == group]
         count = sum(dwd_source(s) is not None for s in specs)
+        html_count = sum(html_source(s) is not None for s in specs)
         lines.extend(
             [
                 f"### {display}",
                 "",
-                f"{len(specs)} Sensoren mit lokaler Datei, {count} mit DWD.",
+                f"{len(specs)} Sensoren mit JSON, {html_count} mit Kachelmannwetter, {count} mit DWD.",
                 "",
-                "| Anzeigename | Schlüssel | Einheit oder Typ | DWD |",
-                "|---|---|---|---|",
+                "| Anzeigename | Schlüssel | Einheit oder Typ | Kachelmannwetter | DWD |",
+                "|---|---|---|---|---|",
             ]
         )
         for spec in specs:
             name = translations[spec.key]["name"]
             unit = "Zeitstempel" if spec.unit == TIMESTAMP else spec.unit
             unit = unit or SPECIAL_UNITS.get(spec.key, "Text")
-            lines.append(f"| {name} | `{spec.key}` | {unit} | {SOURCES[dwd_source(spec)]} |")
+            lines.append(
+                f"| {name} | `{spec.key}` | {unit} | {SOURCES[html_source(spec)]} | {SOURCES[dwd_source(spec)]} |"
+            )
         lines.append("")
     lines.append(END)
     return "\n".join(lines)
@@ -65,16 +71,21 @@ def tables() -> str:
 def update_reference(text: str) -> str:
     sources = {spec.key: SOURCES[dwd_source(spec)] for spec in SENSORS}
     sources.update(weather="MOSMIX", is_day="Berechnet", Entfällt=SOURCES[None])
+    html = {spec.key: SOURCES[html_source(spec)] for spec in SENSORS}
+    html.update(weather="Kompakt / Trend", is_day="Berechnet", Entfällt=SOURCES[None])
     output = []
     for line in text.splitlines():
         if line.startswith("| ID-Endung |"):
-            line = line.split("Umsetzung im Scraper")[0] + "Umsetzung im Scraper | DWD |"
+            line = (
+                line.split("Umsetzung im Scraper")[0]
+                + "Umsetzung im Scraper | Kachelmannwetter | DWD |"
+            )
         elif line.startswith("|---|---|---|---|---|---|"):
-            line = "|---|---|---|---|---|---|---|"
-        elif line.startswith("| `") and line.count("|") in (7, 8):
+            line = "|---|---|---|---|---|---|---|---|"
+        elif line.startswith("| `") and line.count("|") in (7, 8, 9):
             cells = line.split("|")
             target = cells[6].strip(" `")
-            line = "|".join(cells[:7]) + f"| {sources[target]} |"
+            line = "|".join(cells[:7]) + f"| {html[target]} | {sources[target]} |"
         output.append(line)
     return "\n".join(output) + "\n"
 

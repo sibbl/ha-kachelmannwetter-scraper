@@ -8,6 +8,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import HTML, WEB
 from .coordinator import WeatherEntry
 from .entity import WeatherBase
 
@@ -49,5 +50,7 @@ class IsDay(WeatherBase, BinarySensorEntity):
         view = self.coordinator.view
         if not report or not view:
             return {}
-        calculated = "sunrise" in view.day(0) and "sunset" in view.day(0)
+        calculated = self.coordinator.source in {WEB, HTML} or (
+            "sunrise" in view.day(0) and "sunset" in view.day(0)
+        )
         return self.provenance("calculated" if calculated else report.kind)

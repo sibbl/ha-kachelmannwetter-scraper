@@ -4,6 +4,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+from .const import WEB
 from .coordinator import WeatherEntry
 from .forecast import has_forecast
 
@@ -13,7 +14,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     c = entry.runtime_data
     snap, view = c.data, c.view
-    due = snap.due(c.interval)
+    due = None if c.source == WEB and snap.error == "forbidden" else snap.due(c.interval)
     return {
         "source": c.source,
         "groups": sorted(c.groups),
